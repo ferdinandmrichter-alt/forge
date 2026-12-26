@@ -195,6 +195,9 @@ const I={
  essen:'<path d="M7 3v7a2.500 2.500 0 0 0 5 0V3M9.500 12.500V21M17 21v-8M17 3c-2.500 1-3.500 4-3.500 7 0 2 1.500 3 3.500 3z"/>',zahn:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',zu:'<path d="M6 6l12 12M18 6 6 18"/>',hoch:'<path d="M6 15l6-6 6 6"/>',runter:'<path d="M6 9l6 6 6-6"/>',zurueck:'<path d="M15 5l-7 7 7 7"/>',weiter:'<path d="M9 5l7 7-7 7"/>',plus:'<path d="M12 5v14M5 12h14"/>',haken:'<path d="M5 13l4.500 4.500L19 7"/>'};
 const ico=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const anim=(id,k="",ruhe=false)=>id&&NACH_ID[id]?`<svg class="anim ${k}" viewBox="0 0 200 150" data-anim="${id}"${ruhe?" data-ruhe":""} role="img" aria-label="Bewegung: ${esc(NACH_ID[id].name)}">${zeichne(id,id==="laufen"?.2:ruhe?.75:0)}</svg>`:`<div class="anim leer ${k}">${ico("uebungen")}</div>`;
+const auf=new Set();   /* welche Klappen gerade offen sind, übersteht das Neuzeichnen */
+document.addEventListener("toggle",e=>{const k=e.target.dataset?.klappe;if(k)e.target.open?auf.add(k):auf.delete(k)},true);
+const klappe=(k,titel,html,rechts="")=>`<details data-klappe="${k}"${auf.has(k)?" open":""}><summary>${titel}<span class="wert">${rechts}</span></summary>${html}</details>`;
 const kopf=(t,extra="")=>`<header class="kopf"><h1>${t}</h1>${extra}</header>`;
 
 const SEITEN={
@@ -203,30 +206,29 @@ heute(){
   const n=naechstes(),e=einheiten(),ws=wochenstart(Date.now()),woche=e.filter(x=>x.start>=ws).length,ziel=einst().ziel,t=n?.t,sr=serie();
   const andere=trainings().filter(x=>x!==t);
   return `<header class="kopf"><div><p class="marke">Forge</p><span id="stand" class="stand"></span></div><p class="heutetag">${new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"})}</p></header>
-  ${aktiv?`<a class="offen" href="#${aktiv.art==="lauf"?"lauf":"training"}"><span><b>${esc(aktiv.name)} läuft noch</b><span id="minipause">Tippen zum Weitermachen</span></span>${ico("weiter")}</a>`:""}
   <div class="home"><div>
-  ${t?`<section class="start"><div class="startkopf"><div><p class="klein">Als Nächstes${t.ort?" · "+esc(t.ort):""}</p><h1>${esc(t.name)}</h1><p class="was">${kurzName(t)}</p></div><div class="startbild">${anim(t.art==="lauf"?"laufen":animId(uebung(t.uebungen[0]?.id)))}</div></div>
+  ${aktiv?`<section class="start"><div class="startkopf"><div><p class="klein" id="minipause">Läuft noch</p><h1>${esc(aktiv.name)}</h1><p class="was">${aktiv.art==="lauf"?"Lauf":`${aktiv.uebungen.reduce((a,q)=>a+q.saetze.filter(satzOk).length,0)} von ${aktiv.uebungen.reduce((a,q)=>a+q.saetze.filter(z=>!z.warm).length,0)} Sätzen`}</p></div><div class="startbild">${anim(aktiv.art==="lauf"?"laufen":animId(uebung(aktiv.uebungen[aktiv.i]?.id)))}</div></div>
+   <a class="gross" href="#${aktiv.art==="lauf"?"lauf":"training"}">Weitermachen</a></section>`
+  :t?`<section class="start"><div class="startkopf"><div><p class="klein">Als Nächstes</p><h1>${esc(t.name)}</h1><p class="was">${kurzName(t)}</p></div><div class="startbild">${anim(t.art==="lauf"?"laufen":animId(uebung(t.uebungen[0]?.id)))}</div></div>
    ${n.hinweis?`<p class="hin">${esc(n.hinweis)}</p>`:""}
    <button class="gross" data-act="start" data-id="${esc(t.id)}">Training starten</button>
-   <button class="leise" data-act="kurz" data-id="${esc(t.id)}">Kein Bock? ${t.art==="lauf"?"Nur 15 Minuten":"Nur 3 Übungen"}. Zählt voll.</button></section>`
+   <button class="leise" data-act="kurz" data-id="${esc(t.id)}">Kein Bock? ${t.art==="lauf"?"Nur 15 Minuten":"Nur 3 Übungen"}</button></section>`
    :`<section class="start leerstart"><h1>Leg dein erstes Training an.</h1><a class="gross" href="#plaene">Zu den Plänen</a></section>`}
-  ${monat()}
-  </div><div>
-  <section class="woche" aria-label="Diese Woche"><div><span class="zahl">${woche}</span><span class="von">von ${ziel}</span></div><div class="wtext"><b>${woche>=ziel?"Woche geschafft":"Diese Woche"}</b><span>${woche>=ziel?"Alles Weitere ist Bonus.":woche===0?"Eine Einheit reicht für den Anfang.":`Noch ${ziel-woche} bis zum Ziel.`}${sr>1?` ${sr} Wochen in Folge dabei.`:""}</span></div>
-   <div class="striche">${Array.from({length:Math.max(ziel,woche)},(_,i)=>`<i class="${i<woche?"an":""}"></i>`).join("")}</div></section>
-  ${essenKarte()}
-  ${andere.length?`<section><h2>Lieber was anderes?</h2><ul class="liste">${andere.map(x=>`<li><button class="zeile" data-act="wahl" data-id="${esc(x.id)}"><span><b>${esc(x.name)}</b><small>${kurzName(x)}</small></span>${ico("weiter")}</button></li>`).join("")}</ul></section>`:""}
-  ${e.length?`<section><h2>Zuletzt</h2><ul class="liste">${e.slice(0,4).map(zeileEinheit).join("")}</ul></section>`:""}</div></div>`},
+  ${!aktiv&&andere.length?`<section class="oder"><h2>Oder</h2><div class="chips">${andere.map(x=>`<button data-act="wahl" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join("")}</div></section>`:""}
+  <section class="woche"><div class="mkopf"><h2>Diese Woche</h2><span class="wert"><b>${woche}</b> von ${ziel}</span></div>
+   <div class="striche">${Array.from({length:Math.max(ziel,woche)},(_,i)=>`<i class="${i<woche?"an":""}"></i>`).join("")}</div>
+   <p class="ktxt">${woche>=ziel?"Geschafft.":woche===0?"Eine Einheit reicht für den Anfang.":`Noch ${ziel-woche} bis zum Ziel.`}${sr>1?` ${sr} Wochen in Folge dabei.`:""}</p></section>
+  </div><div>${monat()}${essenKarte()}</div></div>`},
 
 essen(){
   const l=essenPunkte(),k=tagKey(essenTag),ok=hole("einst","tag-"+k)?.ok||[],ek=hole("einst","einkauf")?.l||[],offen=ek.filter(x=>!x.ok).length,wo=wochenstart(Date.now());
-  return kopf("Essen",`<a class="rund" href="#heute" aria-label="Zurück zu Heute">${ico("zu")}</a>`)+`<div class="spalten"><section class="kasten"><div class="tagwahl" role="group" aria-label="Tag wählen">${Array.from({length:7},(_,i)=>{const d=new Date(wo);d.setDate(d.getDate()+i);const a=(hole("einst","tag-"+tagKey(d))?.ok||[]).filter(x=>l.some(p=>p.id===x)).length,z=d>Date.now();return `<button data-act="etag" data-t="${d.getTime()}" aria-pressed="${tagKey(d)===k}"${z?" disabled":""} aria-label="${datum(d)} ${a} von ${l.length}"><span>${TAGE[d.getDay()]}</span><i style="--v:${l.length?a/l.length:0}"></i></button>`}).join("")}</div>
-   <h2>${tageHer(essenTag)===0?"Heute":datum(essenTag)}</h2><ul class="haken">${l.map(p=>hakZeile("essen",p,ok.includes(p.id))).join("")}</ul>
-   <button class="link" data-act="essenedit">Liste anpassen</button><p class="ktxt">Kein Zählen, kein Muss. Es geht nur darum, dass genug Gutes dabei ist.</p></section>
-  <section class="kasten"><h2>Einkaufsliste</h2><p>${ek.length?`${offen} ${offen===1?"Sache":"Sachen"} offen`:"Noch leer. Füg Sachen hinzu oder nimm die Meal-Prep-Liste."}</p><form id="ekform" class="ekneu"><input id="ekneu" maxlength="60" autocomplete="off" placeholder="Was fehlt?" aria-label="Neuer Eintrag"><button aria-label="Hinzufügen">${ico("plus")}</button></form>
-   <ul class="haken">${ek.map(p=>hakZeile("einkauf",p,p.ok)).join("")}</ul><div class="reihe">${ek.length?`<button data-act="ekteil">Liste teilen</button>`:""}${ek.some(x=>x.ok)?`<button data-act="ekweg">Erledigte entfernen</button>`:""}<button data-act="ekprep">Meal-Prep-Liste einfügen</button></div></section>
-  <section class="kasten"><h2>Wochenplan</h2><p>Tipp auf einen Tag, um ihn zu ändern.</p><ul class="wplan">${wochenplan().map((t,i)=>`<li><button data-act="wtag" data-i="${i}"${i===wIndex(Date.now())?' class="heute"':""}><b>${WTAG[i]}</b>${t.map((x,k)=>x?`<span><small>${MAHL[k]}</small>${esc(x)}</span>`:"").join("")}</button></li>`).join("")}</ul></section>
-  <section class="kasten"><h2>Meal Prep</h2><ol class="schritte">${prepSchritte().map(x=>`<li><span>${esc(x)}</span></li>`).join("")}</ol><button class="link" data-act="prepedit">Schritte ändern</button><p class="ktxt">Spätestens nach einer Stunde kalt stellen. Gekochtes hält im Kühlschrank etwa drei Tage, was du später isst, kommt ins Gefrierfach und taut über Nacht im Kühlschrank auf. Nur einmal aufwärmen, bis es überall dampft.</p></section></div>`},
+  return kopf("Essen",`<a class="rund" href="#heute" aria-label="Zurück zu Heute">${ico("zu")}</a>`)+`<div class="spalten"><div><section><div class="tagwahl" role="group" aria-label="Tag wählen">${Array.from({length:7},(_,i)=>{const d=new Date(wo);d.setDate(d.getDate()+i);const a=(hole("einst","tag-"+tagKey(d))?.ok||[]).filter(x=>l.some(p=>p.id===x)).length,z=d>Date.now();return `<button data-act="etag" data-t="${d.getTime()}" aria-pressed="${tagKey(d)===k}"${z?" disabled":""} aria-label="${datum(d)} ${a} von ${l.length}"><span>${TAGE[d.getDay()]}</span><i style="--v:${l.length?a/l.length:0}"></i></button>`}).join("")}</div>
+   <div class="mkopf"><h2>${tageHer(essenTag)===0?"Heute":datum(essenTag)}</h2><span class="wert"><b>${ok.filter(x=>l.some(p=>p.id===x)).length}</b> von ${l.length}</span></div><ul class="haken">${l.map(p=>hakZeile("essen",p,ok.includes(p.id))).join("")}</ul>
+   <button class="link" data-act="essenedit">Liste anpassen</button></section>
+  <section><div class="mkopf"><h2>Einkaufsliste</h2>${ek.length?`<span class="wert"><b>${offen}</b> offen</span>`:""}</div>${ek.length?"":`<p class="ktxt">Noch leer. Füg etwas hinzu oder nimm die Meal-Prep-Liste.</p>`}<form id="ekform" class="ekneu"><input id="ekneu" maxlength="60" autocomplete="off" placeholder="Was fehlt?" aria-label="Neuer Eintrag"><button aria-label="Hinzufügen">${ico("plus")}</button></form>
+   <ul class="haken">${ek.map(p=>hakZeile("einkauf",p,p.ok)).join("")}</ul><div class="reihe">${ek.length?`<button data-act="ekteil">Liste teilen</button>`:""}${ek.some(x=>x.ok)?`<button data-act="ekweg">Erledigte entfernen</button>`:""}<button data-act="ekprep">Meal-Prep-Liste einfügen</button></div></section></div><div>
+  <section><h2>Wochenplan</h2><p class="ktxt">Tipp auf einen Tag, um ihn zu ändern.</p><ul class="wplan">${wochenplan().map((t,i)=>`<li><button data-act="wtag" data-i="${i}"${i===wIndex(Date.now())?' class="heute"':""}><b>${WTAG[i]}</b><span>${t.map((x,k)=>x?`<span><small>${MAHL[k]}: </small>${esc(x)}</span>`:"").join("")||"Noch offen"}</span></button></li>`).join("")}</ul></section>
+  <section><h2>Meal Prep</h2><ol class="schritte">${prepSchritte().map(x=>`<li><span>${esc(x)}</span></li>`).join("")}</ol><button class="link" data-act="prepedit">Schritte ändern</button><p class="ktxt">Spätestens nach einer Stunde kalt stellen. Gekochtes hält im Kühlschrank etwa drei Tage, was du später isst, kommt ins Gefrierfach und taut über Nacht im Kühlschrank auf. Nur einmal aufwärmen, bis es überall dampft.</p></section></div></div>`},
 
 training(){
   if(!aktiv||aktiv.art!=="gym")return SEITEN.heute();
@@ -236,8 +238,8 @@ training(){
   return `<header class="tkopf"><button class="rund" data-act="abbruch" aria-label="Training beenden">${ico("zu")}</button><b>${esc(aktiv.name)}${aktiv.kurz?" · kurz":""}${aktiv.nachtrag?" · "+datum(aktiv.start):""}</b><button class="rund" data-act="tliste" aria-label="Alle Übungen">${ico("plaene")}</button></header>
   <nav class="fort" aria-label="Übungen">${aktiv.uebungen.map((q,i)=>`<button data-act="spring" data-i="${i}" class="${i===aktiv.i?"da ":""}${q.saetze.every(z=>z.ok)?"ok":""}" aria-label="${esc(q.name)}"${i===aktiv.i?' aria-current="step"':""}><i></i></button>`).join("")}</nav>
   <div class="tspalten"><section class="ueb"><button class="uanim" data-act="info" data-id="${esc(x.id)}" aria-label="So geht ${esc(x.name)}">${anim(animId(u))}</button>
-   <h1>${esc(x.name)}</h1>${notiz(x.id)?`<p class="notiz">${esc(notiz(x.id))}</p>`:""}<p class="ziel">${zielText(x.ziel,x.typ)}${l?` · letztes Mal ${l.saetze.map(z=>satzText(z,x.typ)).join(", ")}`:""}</p>
-   ${x.mehr?`<p class="mehr">Letztes Mal alles geschafft. Heute eine Stufe mehr.</p>`:!l&&x.typ==="gewicht"?`<p class="mehr">Erstes Mal: Nimm so viel, dass am Ende noch etwa zwei saubere Wiederholungen gehen würden.</p>`:""}</section>
+   <h1>${esc(x.name)}</h1>${notiz(x.id)?`<p class="notiz">${esc(notiz(x.id))}</p>`:""}<p class="ziel">${zielText(x.ziel,x.typ)}${l?` · zuletzt ${saetzeKurz(l.saetze,x.typ)}`:""}</p>
+   ${x.mehr?`<p class="mehr">Alles geschafft. Heute eine Stufe mehr.</p>`:!l&&x.typ==="gewicht"?`<p class="mehr">Erstes Mal: Am Ende sollten noch zwei saubere Wiederholungen gehen.</p>`:""}</section>
   <div><ol class="saetze">${x.saetze.map((z,i)=>i===k?`<li class="jetzt"><p>${z.warm?"Aufwärmsatz":`Satz ${x.saetze.slice(0,i+1).filter(q=>!q.warm).length} von ${x.saetze.filter(q=>!q.warm).length}`}</p>${zeit?"":step("kg",z.kg,x.typ==="koerper"?"Zusatzgewicht":"Gewicht",x.typ==="koerper"?"kg extra":"kg")}${step("wdh",z.wdh,zeit?"Sekunden":"Wiederholungen",zeit?"Sek.":"Wdh.")}</li>`
     :`<li class="${z.ok?"ok":""}"><button data-act="satz" data-i="${i}"${z.ok?"":" disabled"}><span>${z.warm?"W":x.saetze.slice(0,i+1).filter(q=>!q.warm).length}</span><b>${satzText(z,x.typ)}</b>${z.ok?ico("haken"):""}</button></li>`).join("")}</ol>
   <div class="satzakt"><button class="link" data-act="satzplus">+ Satz</button>${x.saetze.length>1&&!fertig?`<button class="link" data-act="satzminus">− Satz</button>`:""}${x.typ==="gewicht"&&!x.saetze.some(q=>q.ok||q.warm)?`<button class="link" data-act="warm">+ Aufwärmsatz</button>`:""}<button class="link" data-act="tausch">Gerät besetzt?</button></div></div></div>
@@ -253,29 +255,30 @@ lauf(){
   <div class="unten"><div class="drei"><button data-act="lzur" aria-label="Abschnitt zurück">${ico("zurueck")}</button><button class="gross" data-act="lhalt">${aktiv.laeuft?"Anhalten":"Weiter"}</button><button data-act="lvor" aria-label="Abschnitt überspringen">${ico("weiter")}</button></div><button class="leise" data-act="lende">Lauf beenden und eintragen</button></div>`},
 
 plaene(){
-  return kopf("Pläne",`<button class="rund hell" data-act="tneu" aria-label="Neues Training">${ico("plus")}</button>`)+`<p class="lead">Deine Trainings. Alles lässt sich ändern, und du kannst eigene bauen.</p><button class="bauknopf" data-act="baukasten">Workout zusammenstellen lassen</button>
-  <ul class="karten">${trainings().map(t=>`<li><button data-act="tedit" data-id="${esc(t.id)}"><h2>${esc(t.name)}</h2><p>${t.art==="lauf"?`Woche ${STUFEN[laufStufe().i].wochen}: ${kurzName(t)}, je 1 Min. gehen`:t.uebungen.map(z=>esc(name(uebung(z.id)))).join(", ")||"Noch leer"}</p><small>${t.plan?"Im Wochenplan":"Nicht im Wochenplan"}</small></button><button class="mini" data-act="start" data-id="${esc(t.id)}">Starten</button></li>`).join("")}</ul>`},
+  const nx=naechstes()?.t.id;
+  return kopf("Pläne",`<button class="rund hell" data-act="tneu" aria-label="Neues Training">${ico("plus")}</button>`)+`<p class="lead">Tipp auf ein Training, um es zu ändern.</p>
+  <ul class="karten">${trainings().map(t=>`<li><button data-act="tedit" data-id="${esc(t.id)}"><span class="mkopf"><h2>${esc(t.name)}</h2>${ico("weiter")}</span><p>${t.art==="lauf"?`Woche ${STUFEN[laufStufe().i].wochen}: ${kurzName(t)}, je 1 Min. gehen`:t.uebungen.map(z=>esc(name(uebung(z.id)))).join(", ")||"Noch leer"}</p><small>${t.plan?"Im Wochenplan":"Nicht im Wochenplan"}</small></button><button class="mini${t.id===nx?" dran":""}" data-act="start" data-id="${esc(t.id)}">Starten</button></li>`).join("")}</ul><button class="bauknopf" data-act="baukasten">Workout zusammenstellen lassen</button>`},
 
 uebungen(){
   const f=filter,m=[...new Set(uebungen().map(u=>u.muskel))],l=uebungen().filter(u=>!f||u.muskel===f);
   return kopf("Übungen",`<button class="rund hell" data-act="uneu" aria-label="Eigene Übung anlegen">${ico("plus")}</button>`)+`<div class="chips" role="group" aria-label="Muskelgruppe"><button data-act="filter" data-f="" aria-pressed="${!f}">Alle</button>${m.map(x=>`<button data-act="filter" data-f="${esc(x)}" aria-pressed="${f===x}">${esc(x)}</button>`).join("")}</div>
-  <ul class="raster">${l.map(u=>`<li><button data-act="info" data-id="${esc(u.id)}">${anim(animId(u),"",true)}<b>${esc(u.name)}</b><small>${esc(u.muskel)}${NACH_ID[u.id]?"":" · eigene"}</small></button></li>`).join("")}</ul>`},
+  <ul class="raster">${(f?[f]:m).map(g=>`${f?"":`<li class="gruppe"><h2>${esc(g)}</h2></li>`}${l.filter(u=>u.muskel===g).map(u=>`<li><button data-act="info" data-id="${esc(u.id)}">${anim(animId(u),"",true)}<b>${esc(u.name)}</b>${NACH_ID[u.id]?"":"<small>Eigene</small>"}</button></li>`).join("")}`).join("")}</ul>`},
 
 kurven(){
   const e=einheiten(),ids=[...new Set(e.filter(x=>x.art==="gym").flatMap(x=>x.uebungen.filter(u=>u.saetze.some(satzOk)).map(u=>u.id)))],hatLauf=e.some(x=>x.art==="lauf");
   if(!e.length)return kopf("Kurven")+`<section class="nix">${anim("beinpresse")}<h2>Noch keine Kurve.</h2><p>Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p><a class="gross" href="#heute">Zum Training</a></section>`;
   if(!kurve||(kurve!=="lauf"&&!ids.includes(kurve))||(kurve==="lauf"&&!hatLauf))kurve=ids[0]||"lauf";
   return kopf("Kurven")+`<label class="wahl"><span>Übung</span><select data-act="kurve">${hatLauf?`<option value="lauf"${kurve==="lauf"?" selected":""}>Laufband</option>`:""}${ids.map(i=>`<option value="${esc(i)}"${kurve===i?" selected":""}>${esc(nameVon(i))}</option>`).join("")}</select></label>
-  <div class="spalten"><div>${diagramm()}${koerperkarte()}</div><div>${meilen()}${kalender()}${bestwerte()}<section><h2>Alle Trainings</h2><button data-act="nachtrag">Training nachtragen</button><ul class="liste">${e.slice(0,mehr).map(zeileEinheit).join("")}</ul>${e.length>mehr?`<button class="leise" data-act="mehr">Mehr anzeigen</button>`:""}</section></div></div>`},
+  <div class="spalten"><div>${diagramm()}${koerperkarte()}</div><div>${meilen()}<div class="klappen">${bestwerte()}${kalender()}</div><section><div class="mkopf"><h2>Trainings</h2><button class="link" data-act="nachtrag">Nachtragen</button></div><ul class="liste">${e.slice(0,mehr).map(zeileEinheit).join("")}</ul>${e.length>mehr?`<button class="leise" data-act="mehr">Mehr anzeigen</button>`:""}</section></div></div>`},
 
 konto(){
   const s=einst();
   return kopf("Konto")+
   (!sb?`<section class="kasten"><h2>Nur auf diesem Gerät</h2><p>Deine Trainings liegen im Browser dieses Geräts.</p></section>`:nutzer?`<section class="kasten"><h2>${esc(nutzer.email)}</h2><p>Deine Trainings sind auf allen Geräten gleich. <span id="stand" class="stand"></span></p><div class="reihe"><button data-act="pwneu">Passwort ändern</button><button data-act="abmelden">Abmelden</button></div></section><div id="einl"></div>`:anmeldung())+
-  `<section class="kasten"><h2>Training</h2><label class="feld"><span>Pause zwischen den Sätzen</span><select data-act="epause">${[45,60,75,90,120,150,180].map(p=>`<option value="${p}"${p===s.pause?" selected":""}>${p} Sekunden</option>`).join("")}</select></label>
-  <label class="feld"><span>Ziel pro Woche</span><select data-act="eziel">${[1,2,3,4,5,6].map(p=>`<option value="${p}"${p===s.ziel?" selected":""}>${p} ${p===1?"Einheit":"Einheiten"}</option>`).join("")}</select></label>
-  <label class="schalter"><input type="checkbox" data-act="eton"${s.ton?" checked":""}><span>Ton, wenn die Pause vorbei ist</span></label><label class="schalter"><input type="checkbox" data-act="estimme"${s.stimme?" checked":""}><span>Ansagen beim Laufen</span></label></section>
-  <section class="kasten"><h2>Deine Daten</h2><div class="reihe"><button data-act="export">Sicherung speichern</button><button data-act="import">Sicherung laden</button><button data-act="vorlagen">Gelöschte Vorlagen zurückholen</button></div><button class="link" data-act="daten">Was wird gespeichert?</button>${nutzer?`<button class="link rot" data-act="kontoweg">Konto und alle Daten löschen</button>`:""}</section>`}
+  `<section class="kasten"><h2>Training</h2><label class="feld quer"><span>Pause pro Satz</span><select data-act="epause">${[45,60,75,90,120,150,180].map(p=>`<option value="${p}"${p===s.pause?" selected":""}>${p} Sekunden</option>`).join("")}</select></label>
+  <label class="feld quer"><span>Ziel pro Woche</span><select data-act="eziel">${[1,2,3,4,5,6].map(p=>`<option value="${p}"${p===s.ziel?" selected":""}>${p} ${p===1?"Einheit":"Einheiten"}</option>`).join("")}</select></label>
+  <label class="schalter"><input type="checkbox" data-act="eton"${s.ton?" checked":""}><span>Ton am Ende der Pause</span></label><label class="schalter"><input type="checkbox" data-act="estimme"${s.stimme?" checked":""}><span>Ansagen beim Laufen</span></label></section>
+  <section class="kasten"><h2>Deine Daten</h2><ul class="liste">${[["export","Sicherung speichern"],["import","Sicherung laden"],["vorlagen","Gelöschte Vorlagen zurückholen"],["daten","Was wird gespeichert?"]].map(([a,t])=>`<li><button class="zeile" data-act="${a}"><span>${t}</span>${ico("weiter")}</button></li>`).join("")}</ul>${nutzer?`<button class="link rot" data-act="kontoweg">Konto und alle Daten löschen</button>`:""}</section>`}
 };
 const tagKey=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 /* Monat auf einen Blick: gelb = Gym, grün = Lauf */
@@ -291,11 +294,11 @@ function monat(){
   <p class="ktxt">${muster()}</p></section>`}
 /* Muster aus den letzten 12 Wochen */
 function muster(){
-  const e=einheiten().filter(x=>tageHer(x.start)<84);if(e.length<5)return "Ab fünf Trainings zeigt dir Forge hier, an welchen Tagen du am ehesten gehst.";
+  const e=einheiten().filter(x=>tageHer(x.start)<84);if(e.length<5)return "Ab fünf Trainings siehst du hier, an welchen Tagen du am ehesten gehst.";
   const w=Array(7).fill(0),z={morgens:0,mittags:0,nachmittags:0,abends:0};e.forEach(x=>{const d=new Date(x.start);w[d.getDay()]++;if(!x.nachtrag){const s=d.getHours();z[s<11?"morgens":s<14?"mittags":s<18?"nachmittags":"abends"]++}});
   const lang=["sonntags","montags","dienstags","mittwochs","donnerstags","freitags","samstags"],top=w.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]),best=top.filter(x=>x[0]===top[0][0]).slice(0,2).map(x=>lang[x[1]]),zeit=Object.entries(z).sort((a,b)=>b[1]-a[1])[0],nie=w.map((v,i)=>v?null:lang[i]).filter(Boolean);
   const erst=Math.min(...e.map(x=>x.start)),wochen=Math.max(1,(tageHer(erst)+1)/7),schnitt=e.length/wochen;
-  return `Dein Muster: am häufigsten ${best.join(" und ")}${zeit[1]>=e.length/2?", meist "+zeit[0]:""}. Im Schnitt ${fmt(Math.round(schnitt*10)/10)}-mal pro Woche.${nie.length&&nie.length<4&&e.length>7?` Nie ${nie.join(", ")}.`:""}`}
+  return `Am häufigsten ${best.join(" und ")}${zeit[1]>=e.length/2?", meist "+zeit[0]:""}. Im Schnitt ${fmt(Math.round(schnitt*10)/10)} mal pro Woche.${nie.length&&nie.length<4&&e.length>7?` Nie ${nie.join(", ")}.`:""}`}
 function serie(){const e=einheiten();let s=0;for(let w=0;w<520;w++){const a=wochenstart(Date.now());a.setDate(a.getDate()-7*w);const b=new Date(a);b.setDate(b.getDate()+7);if(e.some(x=>x.start>=a&&x.start<b))s++;else if(w)break}return s}
 /* Essen: Haken statt Kalorien */
 const ESSEN=[["fr","Eiweiß zum Frühstück"],["mi","Eiweiß zum Mittagessen"],["ab","Eiweiß zum Abendessen"],["ge","Gemüse gegessen"],["ob","Obst gegessen"],["wa","Vor allem Wasser getrunken"]].map(([id,text])=>({id,text}));
@@ -310,7 +313,7 @@ let essenTag=Date.now();
 const essenPunkte=()=>hole("einst","essen")?.punkte||ESSEN;
 const hakZeile=(w,p,ok)=>`<li><button data-act="hak" data-w="${w}" data-id="${esc(p.id)}" role="checkbox" aria-checked="${!!ok}"><i>${ico("haken")}</i><span>${esc(p.text)}</span></button></li>`;
 function essenKarte(){const l=essenPunkte(),ok=(hole("einst","tag-"+tagKey(Date.now()))?.ok||[]).filter(x=>l.some(p=>p.id===x)),ek=(hole("einst","einkauf")?.l||[]).filter(x=>!x.ok).length;if(!l.length)return "";
-  return `<section class="essenk"><div class="mkopf"><h2>Essen heute</h2><span class="ezahl">${ok.length} von ${l.length}</span></div>${(()=>{const t=wochenplan()[wIndex(Date.now())];return t.some(Boolean)?`<ul class="heuteessen">${t.map((x,k)=>x?`<li><small>${MAHL[k]}</small>${esc(x)}</li>`:"").join("")}</ul>`:""})()}<ul class="haken kurz">${l.map(p=>hakZeile("essen",p,ok.includes(p.id))).join("")}</ul><a class="zeile" href="#essen"><span><b>Wochenplan und Einkaufsliste</b><small>${ek?`${ek} ${ek===1?"Sache":"Sachen"} offen`:"Was du brauchst und wie du vorkochst"}</small></span>${ico("weiter")}</a></section>`}
+  return `<section class="essenk"><div class="mkopf"><h2>Essen heute</h2><a class="link" href="#essen">Plan und Einkauf${ico("weiter")}</a></div>${(()=>{const t=wochenplan()[wIndex(Date.now())];return t.some(Boolean)?`<ul class="heuteessen">${t.map((x,k)=>x?`<li><small>${MAHL[k]}</small>${esc(x)}</li>`:"").join("")}</ul>`:""})()}${klappe("essen","<b>Abhaken</b>",`<ul class="haken">${l.map(p=>hakZeile("essen",p,ok.includes(p.id))).join("")}</ul>`,`${ok.length} von ${l.length}`)}</section>`}
 /* Erster Start: drei Fragen, dann passt der Plan */
 let wk={ort:"gym",ziel:"beides",tage:3};
 const neuling=()=>!aktiv&&!Object.keys(items).length&&(!nutzer||geladen)&&!lies("forge.willkommen",false);
@@ -329,8 +332,10 @@ function planBauen(){
   if(ziel==="ausdauer")setze("training","gym-b",{...training("gym-b"),plan:false});
   if(ort!=="gym"&&ziel!=="muskeln")setze("training","laufband",{...lauf,name:"Laufen",ort:"Draußen oder Laufband"});
   setzeEinst({ziel:tage});sichern("forge.willkommen",true)}
-let filter="",kurve=null,mehr=12,kModus="kg",punkt=null,kTab="login",code="";
+let filter="",kurve=null,mehr=5,kModus="kg",punkt=null,kTab="login",code="";
 const nameVon=id=>uebung(id)?.name||einheiten().flatMap(e=>e.uebungen||[]).find(u=>u.id===id)?.name||"Übung";
+/* gleiche Sätze nur einmal nennen, Zahl und Einheit bleiben in einer Zeile */
+const saetzeKurz=(l,typ)=>{const t=l.map(s=>satzText(s,typ).replaceAll(" ","\u00a0"));return t.every(x=>x===t[0])?t[0]:t.join(", ")};
 const satzText=(s,typ)=>typ==="zeit"?`${fmt(s.wdh)} Sek.`:typ==="koerper"&&!s.kg?`${fmt(s.wdh)} Wdh.`:`${typ==="koerper"?"+":""}${fmt(s.kg)} kg × ${fmt(s.wdh)}`;
 function zeileEinheit(e){const n=e.art==="lauf"?`${fmt(e.lauf.minuten)} Min. gejoggt`:`${e.uebungen.reduce((s,u)=>s+u.saetze.filter(satzOk).length,0)} Sätze`;
   return `<li><button class="zeile" data-act="einheit" data-id="${esc(e.id)}"><span><b>${esc(e.name)}</b><small>${datum(e.start)} · ${n}</small></span><small>${herText(e.start)}</small></button></li>`}
@@ -360,17 +365,17 @@ function diagramm(){
 
 /* Körperkarte, Kalender, Bestwerte */
 function koerperkarte(){const m=muskeln(),leer=GRUPPEN.filter(g=>!m[g]),st=v=>v<=0?0:v<4?1:v<8?2:3;
-  return `<section><h2>Deine Muskeln</h2><p class="ktxt">Letzte 7 Tage. Je heller, desto mehr Sätze. Tipp auf einen Muskel, dann baut Forge dir dafür ein Workout.</p><div class="karte"><div class="leute">${KOERPER.map(([n,t])=>`<figure><svg viewBox="0 0 100 200" role="img" aria-label="${n}">${t.map(([g,d])=>`<path class="m${g?st(m[g]):"k"}"${g?` data-act="karte" data-m="${g}"`:""} d="${d}"/>`).join("")}</svg><figcaption>${n}</figcaption></figure>`).join("")}</div>
-  <ul>${GRUPPEN.map(g=>`<li><i class="m${st(m[g])}"></i>${g}<b>${fmt(m[g])}</b></li>`).join("")}</ul></div>${leer.length?`<p class="ktxt">Noch nicht dran: ${leer.join(", ")}.</p>`:`<p class="ktxt">Alles war dran.</p>`}</section>`}
+  return `<section><div class="mkopf"><h2>Deine Muskeln</h2><span class="wert">Sätze in 7 Tagen</span></div><div class="karte"><div class="leute">${KOERPER.map(([n,t])=>`<figure><svg viewBox="0 0 100 200" role="img" aria-label="${n}">${t.map(([g,d])=>`<path class="m${g?st(m[g]):"k"}"${g?` data-act="karte" data-m="${g}"`:""} d="${d}"/>`).join("")}</svg><figcaption>${n}</figcaption></figure>`).join("")}</div>
+  <ul>${GRUPPEN.map(g=>`<li><i class="m${st(m[g])}"></i>${g}<b>${fmt(m[g])}</b></li>`).join("")}</ul></div><p class="ktxt">${leer.length?`Noch nicht dran: ${leer.join(", ")}.`:"Alles war dran."} Tipp auf einen Muskel für ein passendes Workout.</p></section>`}
 function kalender(){const e=einheiten(),W=16,s=wochenstart(Date.now());s.setDate(s.getDate()-(W-1)*7);const zaehl={};e.forEach(x=>{const k=tagNull(x.start).getTime();zaehl[k]=(zaehl[k]||0)+1});
   const sr=serie();
   let z="";for(let i=0;i<W*7;i++){const d=new Date(s);d.setDate(d.getDate()+i);const n=zaehl[d.getTime()]||0;z+=`<i class="${d>Date.now()?"zu":n?"an":""}"></i>`}
-  return `<section><h2>Dranbleiben</h2><p class="ktxt">${sr>1?`${sr} Wochen in Folge trainiert.`:"Die letzten 16 Wochen."}</p><div class="kal" role="img" aria-label="Trainingstage der letzten 16 Wochen">${z}</div></section>`}
+  return klappe("kal","<h2>Letzte 16 Wochen</h2>",`<div class="kal" role="img" aria-label="Trainingstage der letzten 16 Wochen">${z}</div>`,sr>1?`${sr} in Folge`:"")}
 function meilen(){const e=einheiten(),s=e.reduce((a,x)=>a+(x.uebungen||[]).reduce((b,u)=>b+u.saetze.filter(satzOk).length,0),0),lang=Math.max(0,...e.filter(x=>x.lauf).map(x=>x.lauf.minuten));
-  const R=[["Trainings",e.length,[1,5,10,25,50,100,200,365]],["Wochen in Folge",serie(),[2,4,8,12,26,52]],["Sätze",s,[50,100,250,500,1000,2500]],["Minuten am längsten gejoggt",lang,[15,20,30,45,60]]];
-  return `<section><h2>Meilensteine</h2><ul class="meilen">${R.map(([n,v,l])=>{const z=l.find(x=>x>v),da=l.filter(x=>x<=v).length;return `<li><div><b>${n}</b><span>${z?`${fmt(v)} von ${z}`:`${fmt(v)}, alles geschafft`}</span></div><div class="balken"><i style="width:${z?Math.max(2,v/z*100):100}%"></i></div><small>${da?`${da} von ${l.length} Stufen geschafft`:"Erste Stufe wartet"}</small></li>`}).join("")}</ul></section>`}
+  const R=[["Trainings",e.length,[1,5,10,25,50,100,200,365]],["Wochen in Folge",serie(),[2,4,8,12,26,52]],["Sätze",s,[50,100,250,500,1000,2500]],["Längster Lauf in Minuten",lang,[15,20,30,45,60]]];
+  return `<section><h2>Meilensteine</h2><ul class="meilen">${R.map(([n,v,l])=>{const z=l.find(x=>x>v);return `<li><div><b>${n}</b><span>${z?`${fmt(v)} von ${z}`:`${fmt(v)}, alles geschafft`}</span></div><div class="balken"><i style="width:${z?Math.max(2,v/z*100):100}%"></i></div></li>`}).join("")}</ul></section>`}
 function bestwerte(){const b={};einheiten().forEach(e=>(e.uebungen||[]).forEach(u=>u.saetze.filter(satzOk).forEach(s=>{const w=u.typ==="gewicht"?kraft(s):s.wdh+(s.kg||0)/100;if(!b[u.id]||w>b[u.id].w)b[u.id]={w,s,typ:u.typ,t:e.start}})));const l=Object.entries(b).sort((x,y)=>y[1].t-x[1].t);
-  return l.length?`<details><summary><h2>Bestwerte</h2></summary><ul class="liste">${l.map(([id,x])=>`<li><button class="zeile" data-act="zurkurve" data-id="${esc(id)}"><span><b>${esc(nameVon(id))}</b><small>${datum(x.t)}</small></span><b>${satzText(x.s,x.typ)}</b></button></li>`).join("")}</ul></details>`:""}
+  return l.length?klappe("best","<h2>Bestwerte</h2>",`<ul class="liste">${l.map(([id,x])=>`<li><button class="zeile" data-act="zurkurve" data-id="${esc(id)}"><span><b>${esc(nameVon(id))}</b><small>${datum(x.t)}</small></span><b>${satzText(x.s,x.typ)}</b></button></li>`).join("")}</ul>`,l.length):""}
 
 /* ---------- Konto ---------- */
 const anmeldung=()=>`<section class="kasten"><h2>${kTab==="neu"?"Konto erstellen":"Anmelden"}</h2><p>${kTab==="neu"?"Forge ist privat. Du brauchst einen Einladungscode.":"Dann sind deine Trainings auf allen Geräten gleich. Was du schon eingetragen hast, kommt mit."}</p>
@@ -587,6 +592,7 @@ function zeige(bleib){
   document.querySelectorAll("#tabs a").forEach(a=>{const an=a.hash==="#"+v||(a.hash==="#heute"&&["training","lauf",...(innerWidth<900?["essen"]:[])].includes(v));an?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current")});
   document.title=({essen:"Essen",plaene:"Pläne",uebungen:"Übungen",kurven:"Kurven",konto:"Konto"}[v]||"")+(["essen","plaene","uebungen","kurven","konto"].includes(v)?" · ":"")+"Forge";
   setStatus(status);if(v==="konto")einladungenZeigen();tick();
+  if(letzteSeite!==v)m.animate?.({opacity:[0,1]},{duration:ruhig.matches?0:180,easing:"ease-out"});
   scrollTo(0,bleib&&letzteSeite===v?y:0);letzteSeite=v;
   if(v==="training"){const j=$(".jetzt"),u=$(".unten");if(j&&u){const zuviel=j.getBoundingClientRect().bottom-u.getBoundingClientRect().top+10;if(zuviel>0)scrollBy(0,zuviel)}}}
 addEventListener("hashchange",()=>{blattZu();zeige()});

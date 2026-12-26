@@ -1,7 +1,7 @@
 """Forge-Tests: python3 tests/test_forge.py  (braucht playwright und Chrome). Die echte Datenbank wird nie angesprochen."""
 import asyncio,json,os,subprocess,sys,time
 from playwright.async_api import async_playwright
-W=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));P=8813;URL=f"http://localhost:{P}/"
+W=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));P=int(os.environ.get("FORGE_PORT",8813));URL=f"http://localhost:{P}/"
 fehler=[]
 def ok(n,b,x=""):
     print(("ok    " if b else "FEHLER"),n,x if not b else "")
@@ -83,7 +83,7 @@ async def main():
         await g.click(".mgitter [data-act=tag] >> nth=11");await g.click("#blatt [data-act=nachtrag]");await g.click("#blatt [data-act=nachok] >> nth=0")
         while await g.locator("[data-act=ok]").count(): await g.click("[data-act=ok]")
         ok("Beim Nachtragen kein Pausen-Timer",await g.locator("#pause").count()==0);await g.click(".unten [data-act=fertig]");await g.click("#blatt [data-act=bzu] >> nth=1");ok("Kalender zeigt das Gym",await g.locator(".mgitter .g").count()==1)
-        await g.click(".essenk [data-act=hak] >> nth=0");ok("Essen abgehakt","1 von 6" in await g.inner_text(".essenk"));await g.goto(URL+"#essen");ok("Haken auch auf der Essen-Seite",await g.locator("[data-w=essen][aria-checked=true]").count()==1)
+        await g.click(".essenk summary");await g.click(".essenk [data-act=hak] >> nth=0");ok("Essen abgehakt","1 von 6" in await g.inner_text(".essenk"));await g.goto(URL+"#essen");ok("Haken auch auf der Essen-Seite",await g.locator("[data-w=essen][aria-checked=true]").count()==1)
         await g.click("[data-act=ekprep]");await g.fill("#ekneu","<b>Skyr</b>");await g.press("#ekneu","Enter");n=await g.locator("[data-w=einkauf]").count();ok("Einkaufsliste",n==23 and "<b>Skyr</b>" in await g.inner_text("main"),str(n));await g.click("[data-w=einkauf] >> nth=0");await g.click("[data-act=ekweg]");ok("Erledigte entfernt",await g.locator("[data-w=einkauf]").count()==22)
         await g.click("[data-act=essenedit]");await g.fill("#etext","Eiweiß zum Frühstück\nFrüh ins Bett");await g.click("[data-act=essensave]");ok("Checkliste angepasst, Haken bleibt",await g.locator("[data-w=essen]").count()==2 and await g.locator("[data-w=essen][aria-checked=true]").count()==1)
         await g.click("[data-act=wtag][data-i='0']");await g.fill("#wm1","<i>Linsen</i> mit Reis");await g.select_option("#wauch","alle");await g.click("[data-act=wsave]");ok("Wochenplan für alle Tage geändert",(await g.inner_text(".wplan")).count("<i>Linsen</i> mit Reis")==7)
