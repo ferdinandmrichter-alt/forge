@@ -133,7 +133,7 @@ const kraft=s=>(s.kg||0)*(1+Math.min(s.wdh,20)/30);
 
 function trainingStart(id,kurz){
   const t=training(id);if(!t)return;
-  if(aktiv&&!confirm("Du hast noch ein offenes Training. Verwerfen und neu starten?"))return;
+  if(aktiv){const alt=aktiv.art==="lauf"?"lauf":"training";blatt("Ein Training ist noch offen",`<p class="tipp">${esc(aktiv.name)} von ${herText(aktiv.start)} ist noch nicht abgeschlossen.</p><button class="gross" data-act="offen" data-z="${alt}">Weitermachen</button><button class="gefahr" data-act="neustart" data-id="${esc(id)}" data-kurz="${kurz?1:""}">Verwerfen und neu starten</button>`);return}
   tonFrei();
   if(t.art==="lauf"){
     const st=STUFEN[laufStufe().i],ph=[{n:"Aufwärmen",s:300,j:0}];
@@ -180,7 +180,7 @@ setInterval(tick,250);
 
 /* ---------- Seiten ---------- */
 const seite=()=>{const [v,id]=(location.hash||"#heute").slice(1).split("/");return {v:SEITEN[v]?v:"heute",id:id?decodeURIComponent(id):null}};
-const geh=h=>{if(location.hash!=="#"+h)history.pushState(null,"","#"+h);blattZu();zeige()};
+const geh=h=>{if(location.hash!=="#"+h){try{history.pushState(null,"","#"+h)}catch(e){location.hash=h}}blattZu();zeige()};
 const I={
  heute:'<path d="M13 2 5 13.5h6L10 22l9-12h-6.500z"/>',plaene:'<path d="M4 6h16M4 12h16M4 18h10"/>',uebungen:'<path d="M3 9v6M6.500 6.500v11M17.500 6.500v11M21 9v6M6.500 12h11"/>',kurven:'<path d="M3 17l6-6 4 4 8-9M15 6h6v6"/>',
  zahn:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',zu:'<path d="M6 6l12 12M18 6 6 18"/>',hoch:'<path d="M6 15l6-6 6 6"/>',runter:'<path d="M6 9l6 6 6-6"/>',zurueck:'<path d="M15 5l-7 7 7 7"/>',weiter:'<path d="M9 5l7 7-7 7"/>',plus:'<path d="M12 5v14M5 12h14"/>',haken:'<path d="M5 13l4.500 4.500L19 7"/>'};
@@ -368,6 +368,7 @@ const schrittVon=(x,f)=>f==="kg"?uebung(x.id)?.schritt||2.5:x.typ==="zeit"?5:1;
 const A={
  start:d=>trainingStart(d.id),kurz:d=>trainingStart(d.id,true),
  wahl(d){const t=training(d.id);blatt(t.name,`<p class="tipp">${t.art==="lauf"?"5 Minuten zügig gehen, "+kurzName(t)+" mit je 1 Min. gehen, 5 Minuten auslaufen.":t.uebungen.map(z=>esc(name(uebung(z.id)))).join(", ")}</p><button class="gross" data-act="start" data-id="${esc(t.id)}">Training starten</button><button class="leise" data-act="kurz" data-id="${esc(t.id)}">${t.art==="lauf"?"Nur 15 Minuten":"Nur 3 Übungen"}</button>`)},
+ offen:d=>geh(d.z),neustart(d){aktiv=null;letztePhase=null;aktivSichern();blattZu();trainingStart(d.id,!!d.kurz)},
  minus(d){const {x,k}=akt();feldSetzen(d.feld,(x.saetze[k][d.feld]||0)-schrittVon(x,d.feld))},plus(d){const {x,k}=akt();feldSetzen(d.feld,(x.saetze[k][d.feld]||0)+schrittVon(x,d.feld))},
  ok(){tonFrei();const {x,k}=akt();if(k<0)return;const s=x.saetze[k];if(!s.wdh){toast(x.typ==="zeit"?"Trag die Sekunden ein":"Trag die Wiederholungen ein");return}
   s.ok=true;const nx=x.saetze[k+1];if(s.kg!=null)x.saetze.slice(k+1).forEach(z=>{if(!z.ok)z.kg=s.kg});

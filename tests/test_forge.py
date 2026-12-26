@@ -37,6 +37,7 @@ async def main():
         await g.click(".unten [data-act=fertig]");ok("Abschluss mit 17 Sätzen","17" in await g.inner_text("#blatt"));await g.click("#blatt .gross")
         ok("Nach Gym wird Laufen vorgeschlagen","Laufband" in await g.inner_text(".start h1") or "LAUFBAND" in await g.inner_text(".start h1"))
         await g.click("[data-act=wahl][data-id=gym-a]");await g.click("#blatt [data-act=start]");ok("Letztes Gewicht steht da","45" ==await g.input_value("#in-kg"))
+        await g.goto(URL+"#plaene");await g.click(".mini >> nth=1");await g.click("[data-act=neustart]");ok("Offenes Training wird ersetzt",await g.locator("#lzeit").count()==1)
         await g.click("[data-act=abbruch]");await g.click("[data-act=verwerfen]")
         # 2 Steigerung
         await g.evaluate("(()=>{const i=JSON.parse(localStorage['forge.items']),k=Object.keys(i).find(k=>k.startsWith('einheit:'));i[k].daten.start-=5*864e5;i[k].daten.uebungen[0].saetze.forEach(s=>s.wdh=12);localStorage['forge.items']=JSON.stringify(i)})()");await g.reload()
