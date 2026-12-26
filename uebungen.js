@@ -1,0 +1,182 @@
+/* Forge: Übungssammlung, Vorlagen und Bewegungs-Animationen.
+   Jede Figur besteht aus zwei Haltungen (a, b). Ellbogen und Knie werden berechnet,
+   damit Arme und Beine beim Bewegen immer gleich lang bleiben. */
+(() => {
+"use strict";
+const RUMPF=40, OARM=20, UARM=19, OBEIN=25, UBEIN=25, BODEN=136;
+const rad=g=>g*Math.PI/180;
+const pol=(p,g,l)=>[p[0]+Math.cos(rad(g))*l, p[1]-Math.sin(rad(g))*l];
+function gelenk(a,b,l1,l2,s){
+  let dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||.001;const ux=dx/d,uy=dy/d;
+  d=Math.max(Math.abs(l1-l2)+.5,Math.min(l1+l2-.2,d));
+  const e=[a[0]+ux*d,a[1]+uy*d],x=(l1*l1-l2*l2+d*d)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-x*x));
+  return [[a[0]+ux*x-s*uy*h,a[1]+uy*x+s*ux*h],e];
+}
+const mix=(a,b,t)=>a==null?b:b==null?a:Array.isArray(a)?a.map((v,i)=>v+(b[i]-v)*t):typeof a==="number"?a+(b-a)*t:a;
+function koerper(h){
+  const hueft=h.p,sch=pol(hueft,h.t,RUMPF),kopf=pol(sch,h.kn??h.t,14);
+  const vorn=[Math.sin(rad(h.t)),Math.cos(rad(h.t))],entl=[Math.cos(rad(h.t)),-Math.sin(rad(h.t))];
+  const arm=(hand,rel,ua,la,s)=>{
+    if(rel)hand=[hueft[0]+entl[0]*rel[0]+vorn[0]*rel[1],hueft[1]+entl[1]*rel[0]+vorn[1]*rel[1]];
+    if(hand)return gelenk(sch,hand,OARM,UARM,s??1);
+    if(ua!=null){const e=pol(sch,ua,OARM);return [e,pol(e,la,UARM)]}
+    return null};
+  const bein=(fuss,ka,fa,s,z)=>{
+    let k,f,zw=z??0;
+    if(ka!=null){k=pol(hueft,ka,OBEIN);f=pol(k,fa,UBEIN);zw=z??fa+90}
+    else if(fuss)[k,f]=gelenk(hueft,fuss,OBEIN,UBEIN,s??-1);
+    else return null;
+    return [k,f,pol(f,zw,9)]};
+  return {hueft,sch,kopf,arm:arm(h.h,h.hr,h.ua,h.la,h.es),arm2:arm(h.h2,null,h.ua2,h.la2,h.es2),bein:bein(h.f,h.ka,h.fa,h.ks,h.z),bein2:bein(h.f2,h.ka2,h.fa2,h.ks2,h.z2)};
+}
+const n=v=>v.toFixed(1),pt=p=>n(p[0])+" "+n(p[1]);
+const linie=(pp,k)=>`<path class="${k}" d="M${pp.map(pt).join("L")}"/>`;
+const strich=(x1,y1,x2,y2,k="g")=>`<path class="${k}" d="M${x1} ${y1}L${x2} ${y2}"/>`;
+const scheibe=(p,r=9)=>`<circle class="s" cx="${n(p[0])}" cy="${n(p[1])}" r="${r}"/>`;
+const hantel=p=>`<path class="g" d="M${n(p[0]-8)} ${n(p[1])}h16"/><path class="d" d="M${n(p[0]-9)} ${n(p[1]-5)}v10M${n(p[0]+9)} ${n(p[1]-5)}v10"/>`;
+const stapel=(x,t)=>{const y=112-t*42;return `<path class="r" d="M${x-9} 18V${BODEN}M${x+9} 18V${BODEN}M${x-9} 18H${x+9}"/><rect class="st" x="${x-7}" y="${n(y)}" width="14" height="22" rx="1.5"/><path class="k" d="M${x} 18V${n(y)}"/>`};
+const sitz=(x,y,l=30)=>strich(x-2,y,x+l,y,"p")+strich(x+l/2,y,x+l/2,BODEN,"r");
+const lehne=(x1,y1,x2,y2)=>strich(x1,y1,x2,y2,"p");
+
+/* art: maschine|frei|koerper|cardio · typ: gewicht|koerper|zeit · akt: welche Glieder arbeiten */
+const U=[
+{id:"beinpresse",name:"Beinpresse",muskel:"Beine",typ:"gewicht",schritt:5,start:40,akt:["bein"],
+ tipp:"Füße schulterbreit. Langsam absenken, Knie zeigen zu den Zehen und werden oben nicht ganz durchgestreckt.",
+ a:{p:[70,106],t:128,hr:[2,14],f:[100,86],z:100},b:{p:[70,106],t:128,hr:[2,14],f:[113,82],z:100},
+ fest:()=>lehne(34,72,62,113)+strich(60,113,84,113,"p")+strich(70,113,70,BODEN,"r")+strich(96,BODEN,150,BODEN,"r"),
+ bew:(j,t)=>{const f=j.bein[1];return strich(n(f[0]+4),n(f[1]-20),n(f[0]+8),n(f[1]+14),"p")+strich(n(f[0]+7),n(f[1]),172,n(f[1]-2),"r")+stapel(178,t)}},
+{id:"brustpresse",name:"Brustpresse",muskel:"Brust",typ:"gewicht",schritt:2.5,start:20,akt:["arm"],
+ tipp:"Schulterblätter an die Lehne, Griffe auf Brusthöhe. Kräftig drücken, langsam zurück.",
+ a:{p:[72,102],t:90,h:[84,68],f:[97,133]},b:{p:[72,102],t:90,h:[109,66],f:[97,133]},
+ fest:()=>lehne(63,52,63,101)+sitz(64,110),
+ bew:(j,t)=>{const h=j.arm[1];return strich(n(h[0]),n(h[1]-7),n(h[0]),n(h[1]+7),"d")+`<path class="g" d="M${pt(h)}L${n(h[0]+14)} 30L150 24"/>`+strich(150,24,150,BODEN,"r")+stapel(172,t)}},
+{id:"rudern-kabel",name:"Rudern am Kabel",muskel:"Rücken",typ:"gewicht",schritt:2.5,start:25,akt:["arm"],
+ tipp:"Brust raus, Rücken gerade. Griff zum Bauch ziehen, Schulterblätter zusammen.",
+ a:{p:[62,110],t:80,h:[106,84],f:[106,112],z:85},b:{p:[62,110],t:96,h:[74,92],f:[106,112],z:85},
+ fest:()=>strich(46,118,86,118,"p")+strich(66,118,66,BODEN,"r")+strich(113,96,117,122,"p"),
+ bew:(j,t)=>{const h=j.arm[1];return strich(n(h[0]),n(h[1]-5),n(h[0]),n(h[1]+5),"d")+`<path class="k" d="M${pt(h)}L163 92"/><circle class="g" cx="163" cy="92" r="4"/>`+stapel(172,t)}},
+{id:"beinbeuger",name:"Beinbeuger",muskel:"Beine",typ:"gewicht",schritt:2.5,start:20,akt:["unterschenkel"],
+ tipp:"Rücken bleibt an der Lehne. Fersen nach unten ziehen, langsam wieder hoch.",
+ a:{p:[72,92],t:102,hr:[4,16],ka:0,fa:-4},b:{p:[72,92],t:102,hr:[4,16],ka:0,fa:-98},
+ fest:()=>lehne(54,52,63,97)+strich(64,101,94,101,"p")+strich(78,101,78,BODEN,"r")+strich(58,BODEN,98,BODEN,"r"),
+ bew:(j,t)=>{const k=j.bein[0],f=j.bein[1],u=[(f[0]-k[0])/25,(f[1]-k[1])/25];return scheibe([f[0]-u[0]*3-u[1]*7,f[1]-u[1]*3+u[0]*7],4.5)+stapel(172,t)}},
+{id:"schulterpresse",name:"Schulterpresse",muskel:"Schultern",typ:"gewicht",schritt:2.5,start:15,akt:["arm"],
+ tipp:"Rücken an die Lehne, nicht ins Hohlkreuz gehen. Nach oben drücken, bis die Arme fast gestreckt sind.",
+ a:{p:[86,104],t:90,h:[97,60],f:[111,133]},b:{p:[86,104],t:90,h:[91,27],f:[111,133]},
+ fest:()=>lehne(77,54,77,103)+sitz(78,112),
+ bew:(j,t)=>{const h=j.arm[1];return strich(n(h[0]-4),n(h[1]),n(h[0]+10),n(h[1]),"d")+`<path class="g" d="M${n(h[0]+8)} ${n(h[1])}L150 52"/>`+strich(150,52,150,BODEN,"r")+stapel(172,t)}},
+{id:"plank",name:"Plank",muskel:"Bauch",typ:"zeit",schritt:5,start:30,akt:["rumpf"],
+ tipp:"Ellbogen unter die Schultern. Bauch und Po fest, der Körper bildet eine gerade Linie. Ruhig weiteratmen.",
+ a:{p:[96,117],t:10,ua:-90,la:0,ka:195,fa:195,z:-75},b:{p:[96,114.5],t:7,ua:-90,la:0,ka:198,fa:198,z:-75},fest:()=>"",bew:()=>""},
+{id:"klimmzug",name:"Klimmzüge im Untergriff",muskel:"Rücken",typ:"koerper",schritt:2.5,start:0,akt:["arm"],
+ tipp:"Handflächen zeigen zu dir. Brust zur Stange, langsam und ohne Schwung wieder ab.",
+ a:{p:[96,99],t:90,h:[100,21],es:1,ka:-82,fa:-165},b:{p:[93,71],t:92,h:[100,21],es:1,ka:-72,fa:-160},
+ fest:()=>strich(100,20,152,20,"g")+strich(152,20,152,BODEN,"r")+strich(130,BODEN,172,BODEN,"r")+`<circle class="s" cx="100" cy="20" r="4"/>`,bew:()=>""},
+{id:"beinstrecker",name:"Beinstrecker",muskel:"Beine",typ:"gewicht",schritt:2.5,start:20,akt:["unterschenkel"],
+ tipp:"Knie auf Höhe der Drehachse. Oben kurz halten und langsam absenken.",
+ a:{p:[72,92],t:102,hr:[4,16],ka:0,fa:-98},b:{p:[72,92],t:102,hr:[4,16],ka:0,fa:-4},
+ fest:()=>lehne(54,52,63,97)+strich(64,101,94,101,"p")+strich(78,101,78,BODEN,"r")+strich(58,BODEN,98,BODEN,"r"),
+ bew:(j,t)=>{const k=j.bein[0],f=j.bein[1],u=[(f[0]-k[0])/25,(f[1]-k[1])/25];return scheibe([f[0]-u[0]*3+u[1]*7,f[1]-u[1]*3-u[0]*7],4.5)+stapel(172,t)}},
+{id:"schraegbank",name:"Schrägbankpresse",muskel:"Brust",typ:"gewicht",schritt:2.5,start:15,akt:["arm"],
+ tipp:"Schulterblätter fest auf die Bank. Schräg nach oben drücken, Handgelenke gerade.",
+ a:{p:[78,108],t:132,h:[69,70],f:[108,133]},b:{p:[78,108],t:132,h:[76,51],f:[108,133]},
+ fest:()=>lehne(36,76,68,114)+strich(68,115,92,115,"p")+strich(78,115,78,BODEN,"r")+strich(50,94,50,BODEN,"r"),
+ bew:(j,t)=>{const h=j.arm[1];return strich(n(h[0]-6),n(h[1]-3),n(h[0]+6),n(h[1]+3),"d")+`<path class="g" d="M${pt(h)}L148 62"/>`+strich(148,62,148,BODEN,"r")+stapel(172,t)}},
+{id:"latzug",name:"Latzug",muskel:"Rücken",typ:"gewicht",schritt:2.5,start:25,akt:["arm"],
+ tipp:"Oberschenkel unter das Polster. Stange zur oberen Brust ziehen, Schultern bleiben unten.",
+ a:{p:[84,106],t:90,h:[91,29],f:[109,133]},b:{p:[84,106],t:98,h:[93,63],f:[109,133]},
+ fest:()=>sitz(68,114)+strich(92,92,112,92,"p")+strich(108,14,172,14,"r"),
+ bew:(j,t)=>{const h=j.arm[1];return strich(n(h[0]-11),n(h[1]),n(h[0]+11),n(h[1]),"d")+`<path class="k" d="M${pt(h)}L108 16L163 16"/>`+stapel(172,t)}},
+{id:"rueckenstrecker",name:"Rückenstrecker",muskel:"Rücken",typ:"koerper",schritt:2.5,start:0,akt:["rumpf"],
+ tipp:"Hüfte auf das Polster. Nur so weit hoch, bis der Körper gerade ist, nicht ins Hohlkreuz.",
+ a:{p:[96,92],t:-24,hr:[30,9],ka:225,fa:225},b:{p:[96,92],t:42,hr:[30,9],ka:225,fa:225},
+ fest:()=>strich(88,108,104,97,"p")+strich(98,102,112,BODEN,"r")+strich(52,120,64,134,"p")+strich(50,BODEN,122,BODEN,"r"),bew:()=>""},
+{id:"seitheben",name:"Seitheben mit Hanteln",muskel:"Schultern",typ:"gewicht",schritt:1,start:4,front:true,akt:["arm"],
+ tipp:"Leichte Hanteln, Ellbogen minimal gebeugt. Nur bis Schulterhöhe heben, ohne Schwung.",
+ a:{y:86,ua:-80,la:-72},b:{y:86,ua:0,la:4},fest:()=>"",bew:()=>""},
+{id:"bauchmaschine",name:"Bauchmaschine",muskel:"Bauch",typ:"gewicht",schritt:2.5,start:20,akt:["rumpf"],
+ tipp:"Mit dem Bauch einrollen, nicht mit den Armen ziehen. Beim Einrollen ausatmen.",
+ a:{p:[80,104],t:96,hr:[44,11],f:[105,133]},b:{p:[80,104],t:50,hr:[44,11],f:[105,133]},
+ fest:()=>lehne(68,62,72,103)+sitz(72,112),
+ bew:(j,t)=>{const h=j.arm[1];return strich(n(h[0]),n(h[1]-6),n(h[0]),n(h[1]+6),"d")+`<path class="k" d="M${pt(h)}Q150 20 163 30"/>`+stapel(172,t)}},
+{id:"kniebeuge",name:"Kniebeugen mit Hantel",muskel:"Beine",typ:"gewicht",schritt:2,start:8,akt:["bein"],
+ tipp:"Hantel vor der Brust halten. Po nach hinten, Fersen bleiben am Boden, Rücken gerade.",
+ a:{p:[92,84],t:88,hr:[31,12],f:[98,133]},b:{p:[76,109],t:62,hr:[31,12],f:[98,133]},fest:()=>"",bew:j=>hantel(j.arm[1])},
+{id:"liegestuetz",name:"Liegestütze",muskel:"Brust",typ:"koerper",schritt:2.5,start:0,akt:["arm"],
+ tipp:"Hände etwas breiter als die Schultern, Körper wie ein Brett. Zu schwer? Auf die Knie gehen.",
+ a:{p:[100,109],t:22,h:[140,133],f:[53,128],z:-70},b:{p:[102,122],t:8,h:[140,133],f:[53,129],z:-70},fest:()=>"",bew:()=>""},
+{id:"bizepscurls",name:"Bizepscurls",muskel:"Arme",typ:"gewicht",schritt:1,start:6,akt:["unterarm"],
+ tipp:"Ellbogen bleiben am Körper. Ohne Schwung hoch, langsam ab.",
+ a:{p:[95,84],t:90,ua:-88,la:-76,f:[95,133]},b:{p:[95,84],t:90,ua:-84,la:66,f:[95,133]},fest:()=>"",bew:j=>hantel(j.arm[1])},
+{id:"trizeps",name:"Trizepsdrücken am Kabel",muskel:"Arme",typ:"gewicht",schritt:2.5,start:15,akt:["unterarm"],
+ tipp:"Oberarme bleiben am Körper. Nach unten drücken, bis die Arme gestreckt sind.",
+ a:{p:[88,84],t:84,ua:-96,la:30,f:[88,133]},b:{p:[88,84],t:84,ua:-96,la:-76,f:[88,133]},
+ fest:()=>strich(112,14,172,14,"r"),bew:(j,t)=>{const h=j.arm[1];return strich(n(h[0]-6),n(h[1]),n(h[0]+6),n(h[1]),"d")+`<path class="k" d="M${pt(h)}L114 16L163 16"/>`+stapel(172,t)}},
+{id:"kreuzheben-rum",name:"Rumänisches Kreuzheben",muskel:"Beine",typ:"gewicht",schritt:2,start:10,akt:["rumpf","bein"],
+ tipp:"Hüfte nach hinten schieben, Rücken bleibt gerade, Hanteln nah an den Beinen. Nur so tief, wie der Rücken gerade bleibt.",
+ a:{p:[92,84],t:88,h:[97,82],f:[96,133]},b:{p:[78,86],t:16,h:[112,110],f:[96,133]},fest:()=>"",bew:j=>hantel(j.arm[1])},
+{id:"ausfallschritt",name:"Ausfallschritte",muskel:"Beine",typ:"gewicht",schritt:1,start:4,akt:["bein","bein2"],
+ tipp:"Großer Schritt nach vorn, Oberkörper aufrecht. Das hintere Knie geht Richtung Boden.",
+ a:{p:[92,88],t:90,h:[94,86],f:[111,133],f2:[72,130],z2:-60},b:{p:[92,104],t:90,h:[94,102],f:[111,133],f2:[66,130],z2:-60},fest:()=>"",bew:j=>hantel(j.arm[1])},
+{id:"rudern-kh",name:"Rudern mit Hantel",muskel:"Rücken",typ:"gewicht",schritt:1,start:8,akt:["arm"],
+ tipp:"Mit einer Hand abstützen, Rücken gerade. Hantel zur Hüfte ziehen.",
+ a:{p:[72,86],t:14,h:[110,113],es:1,h2:[132,106],f:[76,133]},b:{p:[72,86],t:14,h:[100,90],es:1,h2:[132,106],f:[76,133]},
+ fest:()=>strich(118,111,166,111,"p")+strich(128,111,128,BODEN,"r")+strich(156,111,156,BODEN,"r"),bew:j=>hantel(j.arm[1])},
+{id:"crunch",name:"Crunches",muskel:"Bauch",typ:"koerper",schritt:2.5,start:0,akt:["rumpf"],
+ tipp:"Unterer Rücken bleibt am Boden. Schultern anheben und nicht am Kopf ziehen.",
+ a:{p:[104,130],t:178,hr:[33,9],f:[138,133],ks:-1},b:{p:[104,130],t:149,hr:[33,9],f:[138,133],ks:-1},fest:()=>"",bew:()=>""},
+{id:"beinheben",name:"Beinheben im Hang",muskel:"Bauch",typ:"koerper",schritt:2.5,start:0,akt:["bein"],
+ tipp:"Ohne Schwung heben. Leichter geht es mit angewinkelten Knien.",
+ a:{p:[92,98],t:90,h:[96,21],ka:-86,fa:-160},b:{p:[92,98],t:93,h:[96,21],ka:2,fa:-6},
+ fest:()=>strich(96,20,154,20,"g")+strich(154,20,154,BODEN,"r")+strich(132,BODEN,174,BODEN,"r")+`<circle class="s" cx="96" cy="20" r="4"/>`,bew:()=>""},
+{id:"wadenheben",name:"Wadenheben",muskel:"Beine",typ:"gewicht",schritt:2,start:8,akt:["unterschenkel"],
+ tipp:"Auf die Zehenspitzen, oben eine Sekunde halten, langsam ab.",
+ a:{p:[95,84],t:90,h:[98,82],f:[95,133],z:0},b:{p:[96,76],t:90,h:[99,74],f:[96,125.5],z:-52},fest:()=>"",bew:j=>hantel(j.arm[1])},
+{id:"hipthrust",name:"Hip Thrust",muskel:"Beine",typ:"gewicht",schritt:2.5,start:20,akt:["bein","rumpf"],
+ tipp:"Schultern auf die Bank. Hüfte hochdrücken, bis Rumpf und Oberschenkel gerade sind.",
+ a:{p:[84,122],t:141,hr:[4,11],f:[116,133]},b:{p:[92,100],t:176,hr:[4,11],f:[116,133]},
+ fest:()=>strich(26,109,62,109,"p")+strich(34,109,34,BODEN,"r")+strich(54,109,54,BODEN,"r"),bew:j=>scheibe([j.hueft[0]+3,j.hueft[1]-11],9)},
+{id:"laufen",name:"Laufband",muskel:"Ausdauer",typ:"lauf",akt:["bein","bein2"],tempo:.62,
+ tipp:"So langsam, dass du noch in ganzen Sätzen reden könntest.",
+ a:{p:[86,78],t:84,ua:-140,la:-48,ua2:-52,la2:40,ka:-42,fa:-92,ka2:-112,fa2:-168},b:{p:[86,78],t:84,ua:-52,la:40,ua2:-140,la2:-48,ka:-112,fa:-168,ka2:-42,fa2:-92},
+ fest:()=>strich(44,131,142,131,"p")+strich(138,130,150,58,"r")+strich(150,58,134,62,"g")+strich(44,BODEN,150,BODEN,"r"),bew:()=>""}
+];
+const NACH_ID=Object.fromEntries(U.map(u=>[u.id,u]));
+
+function zeichne(id,t){
+  const u=NACH_ID[id];if(!u)return "";
+  const h={};for(const k of new Set([...Object.keys(u.a),...Object.keys(u.b)]))h[k]=mix(u.a[k],u.b[k],t);
+  if(id==="laufen"){const lauf=f=>{const o=-86+36*Math.sin(f);return [o,o-14-72*Math.max(0,Math.cos(f))]},f=t*2*Math.PI,g=f+Math.PI;
+    [h.ka,h.fa]=lauf(f);[h.ka2,h.fa2]=lauf(g);h.ua=-92+42*Math.sin(g);h.la=h.ua+88;h.ua2=-92+42*Math.sin(f);h.la2=h.ua2+88;h.p=[86,79-2.5*Math.abs(Math.cos(f))]}
+  const w=k=>u.akt.includes(k);
+  let s=`<path class="b" d="M14 ${BODEN}H190"/>`+u.fest();
+  if(u.front){
+    const cx=100,sy=h.y-RUMPF,f=[];
+    for(const v of [-1,1]){
+      const sc=[cx+v*10,sy+3],sp=(a,l,p)=>{const q=pol([0,0],a,l);return [p[0]+v*q[0],p[1]+q[1]]};
+      const e=sp(h.ua,OARM,sc),ha=sp(h.la,UARM,e);
+      f.push(linie([[cx+v*5,h.y],[cx+v*8,h.y+24],[cx+v*10,133],[cx+v*16,133]],"f"),linie([sc,e,ha],"f w"),hantel(ha));
+    }
+    return s+f.join("")+linie([[cx-10,sy+3],[cx+10,sy+3]],"f")+linie([[cx,sy+3],[cx,h.y],[cx-5,h.y]],"f")+linie([[cx,h.y],[cx+5,h.y]],"f")+`<circle class="kopf" cx="${cx}" cy="${n(sy-11)}" r="8"/>`;
+  }
+  const j=koerper(h);
+  if(j.bein2)s+=linie([j.hueft,...j.bein2],"f h");
+  if(j.arm2)s+=linie([j.sch,...j.arm2],"f h");
+  s+=u.bew(j,t);
+  s+=linie([j.hueft,...j.bein],"f"+(w("bein")?" w":""));
+  if(w("unterschenkel"))s+=linie(j.bein.slice(0,2),"f w");
+  s+=linie([j.hueft,j.sch],"f"+(w("rumpf")?" w":""));
+  s+=`<circle class="kopf" cx="${n(j.kopf[0])}" cy="${n(j.kopf[1])}" r="8"/>`;
+  if(j.arm){s+=linie([j.sch,...j.arm],"f"+(w("arm")?" w":""));if(w("unterarm"))s+=linie(j.arm,"f w")}
+  return s;
+}
+
+const satz=(id,saetze,von,bis)=>({id,saetze,von,bis});
+const VORLAGEN=[
+{id:"gym-a",name:"Gym-Tag A",art:"gym",plan:true,ort:"Gym",uebungen:[satz("beinpresse",3,8,12),satz("brustpresse",3,8,12),satz("rudern-kabel",3,8,12),satz("beinbeuger",3,10,12),satz("schulterpresse",2,8,12),satz("plank",3,30,45)]},
+{id:"laufband",name:"Laufband",art:"lauf",plan:true,ort:"Keller",uebungen:[]},
+{id:"gym-b",name:"Gym-Tag B",art:"gym",plan:true,ort:"Gym",uebungen:[satz("klimmzug",3,5,6),satz("beinstrecker",3,10,12),satz("schraegbank",3,8,12),satz("latzug",2,8,12),satz("rueckenstrecker",3,10,12),satz("seitheben",2,12,15),satz("bauchmaschine",3,10,15)]}
+];
+const STUFEN=[{wochen:"1–2",runden:8,joggen:2},{wochen:"3–4",runden:7,joggen:3},{wochen:"5–6",runden:5,joggen:5},{wochen:"7–8",runden:3,joggen:10}];
+window.FORGE_DATEN={UEBUNGEN:U,NACH_ID,VORLAGEN,STUFEN,zeichne};
+})();
