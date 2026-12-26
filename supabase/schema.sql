@@ -1,4 +1,4 @@
--- Forge: Datenbank und Schutzregeln für Supabase (Region Frankfurt, eu-central-1).
+-- Forge: Datenbank und Schutzregeln für Supabase.
 -- Einmal komplett im SQL Editor ausführen. Kann gefahrlos noch einmal laufen.
 
 -- 1) Einträge: Trainings, eigene Übungen, Einheiten und Einstellungen. Eine Zeile je Eintrag.
