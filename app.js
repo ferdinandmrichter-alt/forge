@@ -196,7 +196,7 @@ const SEITEN={
 heute(){
   const n=naechstes(),e=einheiten(),ws=wochenstart(Date.now()),woche=e.filter(x=>x.start>=ws).length,ziel=einst().ziel,t=n?.t;
   const andere=trainings().filter(x=>x!==t);
-  return `<header class="kopf"><div><p class="marke">Forge</p><span id="stand" class="stand"></span></div><a class="rund" href="#konto" aria-label="Konto und Einstellungen">${ico("zahn")}</a></header>
+  return `<header class="kopf"><div><p class="marke">Forge</p><span id="stand" class="stand"></span></div></header>
   ${aktiv?`<a class="offen" href="#${aktiv.art==="lauf"?"lauf":"training"}"><span><b>${esc(aktiv.name)} läuft noch</b><span id="minipause">Tippen zum Weitermachen</span></span>${ico("weiter")}</a>`:""}
   ${t?`<section class="start"><div class="startbild">${anim(t.art==="lauf"?"laufen":animId(uebung(t.uebungen[0]?.id)))}</div>
    <p class="klein">Als Nächstes${t.ort?" · "+esc(t.ort):""}</p><h1>${esc(t.name)}</h1><p class="was">${kurzName(t)}</p>
@@ -251,7 +251,7 @@ kurven(){
 
 konto(){
   const s=einst();
-  return kopf("Konto",`<a class="rund" href="#heute" aria-label="Schließen">${ico("zu")}</a>`)+
+  return kopf("Konto")+
   (!sb?`<section class="kasten"><h2>Nur auf diesem Gerät</h2><p>Deine Trainings liegen im Browser dieses Geräts.</p></section>`:nutzer?`<section class="kasten"><h2>${esc(nutzer.email)}</h2><p>Deine Trainings sind auf allen Geräten gleich. <span id="stand" class="stand"></span></p><button data-act="abmelden">Abmelden</button></section><div id="einl"></div>`:anmeldung())+
   `<section class="kasten"><h2>Training</h2><label class="feld"><span>Pause zwischen den Sätzen</span><select data-act="epause">${[45,60,75,90,120,150,180].map(p=>`<option value="${p}"${p===s.pause?" selected":""}>${p} Sekunden</option>`).join("")}</select></label>
   <label class="feld"><span>Ziel pro Woche</span><select data-act="eziel">${[1,2,3,4,5,6].map(p=>`<option value="${p}"${p===s.ziel?" selected":""}>${p} ${p===1?"Einheit":"Einheiten"}</option>`).join("")}</select></label>
@@ -484,7 +484,7 @@ function zeige(bleib){
   setStatus(status);if(v==="konto")einladungenZeigen();tick();
   scrollTo(0,bleib&&letzteSeite===v?y:0);letzteSeite=v}
 addEventListener("hashchange",()=>{blattZu();zeige()});
-$("#tabs").innerHTML=[["heute","Heute"],["plaene","Pläne"],["uebungen","Übungen"],["kurven","Kurven"]].map(([h,t])=>`<a href="#${h}">${ico(h)}<span>${t}</span></a>`).join("");
+$("#tabs").innerHTML=[["heute","Heute"],["plaene","Pläne"],["uebungen","Übungen"],["kurven","Kurven"],["konto","Konto"]].map(([h,t])=>`<a href="#${h}">${ico(h==="konto"?"zahn":h)}<span>${t}</span></a>`).join("");
 
 /* Animationen: eine Schleife, nur Sichtbares, ruhig wenn das Gerät es wünscht */
 let bild=0;
