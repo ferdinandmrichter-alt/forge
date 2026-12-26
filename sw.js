@@ -1,7 +1,9 @@
 /* Forge offline: Seite, Skripte und config.js zuerst aus dem Netz (höchstens 3 s), sonst aus dem Speicher. */
-const CACHE="forge-3";
+const CACHE="forge-4";
 const DATEIEN=["./","index.html","style.css","app.js","uebungen.js","config.js","vendor/supabase.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","apple-touch-icon.png","fonts/barlow-latin-500-normal.woff2","fonts/barlow-latin-600-normal.woff2","fonts/barlow-condensed-latin-600-normal.woff2","fonts/barlow-condensed-latin-700-normal.woff2"];
-self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(DATEIEN.map(u=>new Request(u,{cache:"reload"})))).then(()=>self.skipWaiting())));
+/* GitHub Pages hält Dateien bis zu 10 Minuten im Zwischenspeicher. Der Zeitstempel umgeht das, Änderungen kommen sofort an. */
+const frisch=u=>{const x=new URL(u);x.search="?t="+Date.now();return x.href};
+self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>Promise.all(DATEIEN.map(async u=>{const r=await fetch(frisch(new URL(u,self.registration.scope).href),{cache:"no-store"});if(!r.ok)throw new Error(u);await c.put(u,r)}))).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith("forge-")&&x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{
   const u=new URL(e.request.url);
@@ -10,7 +12,7 @@ self.addEventListener("fetch",e=>{
   e.respondWith((async()=>{
     const c=await caches.open(CACHE),alt=await c.match(key,{ignoreSearch:true});
     if(fest&&alt)return alt;
-    const netz=fetch(e.request.mode==="navigate"?e.request.url:e.request,{cache:"no-cache"}).then(r=>{if(r.ok)c.put(key,r.clone());return r});
+    const netz=fetch(frisch(e.request.mode==="navigate"?self.registration.scope:e.request.url),{cache:"no-store"}).then(r=>{if(r.ok)c.put(key,r.clone());return r});
     netz.catch(()=>{});
     if(!alt)return netz;
     return Promise.race([netz.then(r=>r.ok?r:alt),new Promise(r=>setTimeout(()=>r(alt),3000))]).catch(()=>alt);
