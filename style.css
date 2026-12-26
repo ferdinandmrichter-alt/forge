@@ -9,7 +9,7 @@
 --fig:var(--text);--arb:var(--glut);--ger:#6f777e;--leise:#868e95;--r1:10px;--r2:14px;--r3:20px;--px:20px;--sb:env(safe-area-inset-bottom);--st:env(safe-area-inset-top)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html{background:var(--kohle);-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--kohle);color:var(--text);font:500 17px/1.45 Barlow,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--kohle);color:var(--text);font:500 17px/1.45 Barlow,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
 main{max-width:600px;margin:0 auto;padding:calc(var(--st) + 14px) var(--px) calc(104px + var(--sb))}
 h1,h2,.riesig,.zahl{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1;margin:0;text-wrap:balance}
 h1{font-size:40px}h2{font-size:24px;margin:32px 0 8px}p{margin:0}small{font-size:14px;color:var(--grau);font-weight:500}b{font-weight:600}
@@ -179,7 +179,6 @@ dialog .liste{margin:0}
 .ekorr label span{flex:none}.ekorr input,.bziel input{color:var(--text)}dialog input:not([type=checkbox]):not([type=file]){background:var(--kohle)}
 @media(max-height:480px) and (orientation:landscape){.v-heute .kopf{margin-bottom:8px}.start{padding-top:10px}.startkopf{grid-template-columns:1fr auto;margin-bottom:6px}.start .startbild{width:124px;margin:0}.start h1{font-size:36px}.start .hin{margin-bottom:8px;font-size:15px;line-height:1.3}.start .gross{min-height:50px}}
 .suche{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:12px}.suche label{position:relative;display:block}.suche .i{position:absolute;left:14px;top:50%;translate:0 -50%;width:20px;height:20px;color:var(--grau);pointer-events:none}.suche #suche{width:100%;padding-left:44px;font-size:17px;min-height:48px}.suche select{max-width:42vw;min-height:48px;font-size:16px}
-[hidden]{display:none!important}
 .rueck{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:12px}.rueck b{display:block;font:700 48px/1 "Barlow Condensed",sans-serif}.rueck span{color:var(--grau);font-size:15px}
 .gplan li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--linie)}.gplan span{color:var(--grau);white-space:nowrap}
 .was span{display:block;font-size:15px}.monat>.link .i{width:16px;height:16px;vertical-align:-3px}

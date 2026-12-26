@@ -115,5 +115,6 @@ grant execute on function public.konto_loeschen() to authenticated;
 
 -- 6) Startcode für den Betreiber (nur wenn es noch keinen gibt). Er erscheint unten als Ergebnis.
 insert into public.einladungen (code, notiz, fuer_betreiber)
-  select public.zufallscode(), 'Betreiber', true where not exists (select 1 from public.einladungen where fuer_betreiber);
+  select public.zufallscode(), 'Betreiber', true where not exists (select 1 from public.betreiber)
+    and not exists (select 1 from public.einladungen where fuer_betreiber and benutzt_am is null and gueltig_bis > now());
 select code as startcode, gueltig_bis from public.einladungen where fuer_betreiber and benutzt_am is null;
