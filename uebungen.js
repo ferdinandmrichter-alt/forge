@@ -179,7 +179,7 @@ const U=[
 {id:"kreuzheben",name:"Kreuzheben",muskel:"Rücken",typ:"gewicht",schritt:2.5,start:30,akt:["rumpf","bein"],
  tipp:"Stange nah am Schienbein, Rücken gerade, Bauch fest. Mit den Beinen hochdrücken und die Hüfte nach vorn bringen.",
  a:{p:[66,99],t:23,kn:40,h:[100,122.5],f:[92,133]},b:{p:[92,84],t:88,kn:88,h:[98,82],f:[92,133]},fest:()=>"",bew:j=>scheibe(j.arm[1],15)},
-{id:"klimmzug-hilfe",name:"Klimmzüge mit Unterstützung",muskel:"Rücken",typ:"koerper",schritt:2.5,start:0,akt:["arm"],
+{id:"klimmzug-hilfe",hilfe:true,name:"Klimmzüge mit Unterstützung",muskel:"Rücken",typ:"koerper",schritt:2.5,start:0,akt:["arm"],
  tipp:"Knie auf das Polster, Brust zur Stange ziehen. Mehr Gegengewicht macht es leichter, schreib es dir als Notiz auf.",
  a:{p:[96,99],t:90,h:[100,21],es:1,ka:-85,fa:180,z:185},b:{p:[93,71],t:92,h:[100,21],es:1,ka:-85,fa:180,z:185},
  fest:()=>strich(100,20,163,20,"g")+`<circle class="s" cx="100" cy="20" r="4"/>`,
@@ -226,7 +226,7 @@ const U=[
  fest:()=>strich(44,131,142,131,"p")+strich(138,130,150,58,"r")+strich(150,58,134,62,"g")+strich(44,BODEN,150,BODEN,"r"),bew:()=>""}
 ];
 /* Gerät und mitarbeitende Muskeln, für Baukasten und Körperkarte */
-const G={maschine:"beinpresse brustpresse rudern-kabel beinbeuger schulterpresse beinstrecker schraegbank latzug rueckenstrecker bauchmaschine trizeps abduktoren adduktoren butterfly klimmzug-hilfe face-pulls dips",hantel:"seitheben kniebeuge bizepscurls kreuzheben-rum ausfallschritt rudern-kh wadenheben hipthrust kniebeuge-lh split-kniebeuge bankdruecken bankdruecken-kh kreuzheben schulterdruecken-kh frontheben hammercurls trizeps-ueberkopf",stange:"klimmzug beinheben",koerper:"plank liegestuetz crunch glute-bridge wandsitz superman bird-dog liegestuetz-eng mountain-climbers dead-bug"};
+const G={maschine:"beinpresse brustpresse rudern-kabel beinbeuger schulterpresse beinstrecker schraegbank latzug rueckenstrecker bauchmaschine trizeps abduktoren adduktoren butterfly klimmzug-hilfe face-pulls dips",hantel:"seitheben kniebeuge bizepscurls kreuzheben-rum ausfallschritt rudern-kh wadenheben split-kniebeuge bankdruecken-kh schulterdruecken-kh frontheben hammercurls trizeps-ueberkopf",langhantel:"hipthrust kniebeuge-lh bankdruecken kreuzheben",stange:"klimmzug beinheben",koerper:"plank liegestuetz crunch glute-bridge wandsitz superman bird-dog liegestuetz-eng mountain-climbers dead-bug"};
 const NEBEN={brustpresse:["Arme","Schultern"],schraegbank:["Arme","Schultern"],liegestuetz:["Arme","Schultern","Bauch"],"rudern-kabel":["Arme"],latzug:["Arme"],klimmzug:["Arme"],"rudern-kh":["Arme"],schulterpresse:["Arme"],"kreuzheben-rum":["Rücken"],kniebeuge:["Bauch"],plank:["Schultern"],rueckenstrecker:["Beine"],"kniebeuge-lh":["Bauch","Rücken"],bankdruecken:["Arme","Schultern"],"bankdruecken-kh":["Arme","Schultern"],butterfly:["Schultern"],kreuzheben:["Beine"],"klimmzug-hilfe":["Arme"],superman:["Beine"],"bird-dog":["Bauch","Beine"],"schulterdruecken-kh":["Arme"],"face-pulls":["Rücken"],"liegestuetz-eng":["Brust","Schultern"],dips:["Brust","Schultern"],"mountain-climbers":["Schultern","Beine"]};
 Object.entries(G).forEach(([g,l])=>l.split(" ").forEach(id=>{const u=U.find(x=>x.id===id);u.geraet=g;u.neben=NEBEN[id]||[]}));
 const NACH_ID=Object.fromEntries(U.map(u=>[u.id,u]));
@@ -301,7 +301,7 @@ const VORLAGEN=[
 {id:"laufband",name:"Laufband",art:"lauf",plan:true,ort:"Keller",uebungen:[]},
 {id:"gym-b",name:"Gym-Tag B",art:"gym",plan:true,ort:"Gym",uebungen:[satz("klimmzug",3,5,6),satz("beinstrecker",3,10,12),satz("schraegbank",3,8,12),satz("latzug",2,8,12),satz("rueckenstrecker",3,10,12),satz("seitheben",2,12,15),satz("bauchmaschine",3,10,15)]}
 ];
-const STUFEN=[{wochen:"1–2",runden:8,joggen:2},{wochen:"3–4",runden:7,joggen:3},{wochen:"5–6",runden:5,joggen:5},{wochen:"7–8",runden:3,joggen:10}];
+const STUFEN=[{wochen:"1–2",runden:8,joggen:2},{wochen:"3–4",runden:7,joggen:3},{wochen:"5–6",runden:5,joggen:5},{wochen:"7–8",runden:3,joggen:10},{wochen:"9–10",runden:2,joggen:15},{wochen:"11–12",runden:1,joggen:20},{wochen:"13–14",runden:1,joggen:30}];
 /* Körperkarte: vorne und hinten, Farbe je Muskelgruppe von außen */
 const T=(m,d)=>[m,d],KOERPER=[
  ["Vorne",[T(0,"M42 4h16q6 0 6 8v8q0 10-14 14Q36 30 36 20v-8q0-8 6-8Z"),T("Schultern","M34 39q-14 0-16 15l9 3q3-9 13-13ZM66 39q14 0 16 15l-9 3q-3-9-13-13Z"),T("Brust","M49 44v20q-12 6-20-3 0-14 11-16ZM51 44v20q12 6 20-3 0-14-11-16Z"),T("Arme","M17 57l9 3-5 30-9-2ZM83 57l-9 3 5 30 9-2ZM12 91l8 2-5 27-7-2ZM88 91l-8 2 5 27 7-2Z"),T("Bauch","M32 67q8 4 17 1v41q-12-3-15-12ZM68 67q-8 4-17 1v41q12-3 15-12Z"),T("Beine","M33 104q6 9 15 9l-2 45-13-2q-5-26 0-52ZM67 104q-6 9-15 9l2 45 13-2q5-26 0-52ZM34 162l11 1-3 34h-7ZM66 162l-11 1 3 34h7Z")]],
