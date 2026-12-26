@@ -56,6 +56,14 @@ async def main():
         ok("Eigenes Workout gespeichert","Bizepscurls, <img src=x onerror=window.boese=1>Kettlebell" in await g.inner_text(".karten li:has-text('Mein Freitag')"))
         await g.click(".karten li:has-text('Mein Freitag') .mini");ok("Eigenes Workout startet","3 × 8–15" in await g.inner_text(".ziel"));await g.click("[data-act=abbruch]");await g.click("[data-act=verwerfen]")
         await g.goto(URL+"#kurven");ok("Kurve wird gezeichnet",await g.locator(".kurve svg").count()==1)
+        ok("Körperkarte und Kalender",await g.locator(".leute svg").count()==2 and await g.locator(".kal .an").count()>=1)
+        # 4b Baukasten, Aufwärmsatz, Notiz, Tauschen
+        await g.goto(URL+"#plaene");await g.click("[data-act=baukasten]");await g.click("[data-k=m][data-v=Brust]");await g.click("[data-k=m][data-v=Arme]");await g.click("[data-act=bkbauen]")
+        ok("Baukasten baut Brust und Arme",await g.input_value("#tname")=="Brust und Arme" and await g.locator(".bauen li").count()==3,await g.locator("#blatt").inner_text());await g.click("[data-act=tsave]")
+        await g.click(".karten li:has(h2:text-is('Gym-Tag A')) .mini");await g.click("[data-act=warm]");ok("Aufwärmsatz mit halbem Gewicht",await g.input_value("#in-kg")=="25" and "Aufwärmsatz" in await g.inner_text(".jetzt"),await g.input_value("#in-kg"));await g.click("[data-act=ok]");ok("Danach Satz 1 von 3","Satz 1 von 3" in await g.inner_text(".jetzt"))
+        await g.click(".uanim");await g.fill("#unotiz","Sitz auf 4");await g.click("[data-act=notiz]");ok("Notiz steht beim Training","Sitz auf 4" in await g.inner_text(".ueb"))
+        await g.click("[data-act=ok]");await g.click("[data-act=tausch]");await g.click("[data-act=tauschok][data-id=kniebeuge]");ok("Getauscht, geschaffter Satz bleibt","Kniebeugen" in await g.inner_text(".ueb h1") and await g.locator(".fort button").count()==7)
+        await g.click("[data-act=abbruch]");await g.click("[data-act=verwerfen]")
         # 5 ohne Netz
         await g.goto(URL);await g.evaluate("navigator.serviceWorker.ready");await g.wait_for_timeout(600);await c.unroute("**/config.js*");await c.set_offline(True);await g.reload();ok("Startet ohne Netz",await g.locator(".start").count()==1);await c.set_offline(False);await c.close()
         # 6 Breiten

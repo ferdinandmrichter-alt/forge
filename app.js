@@ -1,7 +1,7 @@
 /* Forge: Trainings-App. Eine Seite, keine Build-Schritte. */
 (() => {
 "use strict";
-const {UEBUNGEN,NACH_ID,VORLAGEN,STUFEN,zeichne}=window.FORGE_DATEN;
+const {KOERPER,UEBUNGEN,NACH_ID,VORLAGEN,STUFEN,zeichne}=window.FORGE_DATEN;
 const CFG=window.FORGE_CONFIG||{};
 const $=(s,w=document)=>w.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -99,7 +99,11 @@ addEventListener("online",()=>laden());addEventListener("offline",()=>setStatus(
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(nutzer)laden();tick();wachbleiben()}});
 
 /* ---------- Trainingslogik ---------- */
-const satzOk=s=>s.ok&&s.wdh!=null;
+const satzOk=s=>s.ok&&s.wdh!=null&&!s.warm;   /* Aufwärmsätze zählen nicht für Kurven und Steigerung */
+const GRUPPEN=["Brust","Rücken","Schultern","Arme","Bauch","Beine"],GERAETE=[["maschine","Maschinen"],["hantel","Hanteln"],["stange","Klimmzugstange"],["koerper","Ohne Geräte"]];
+const geraetVon=u=>NACH_ID[u.id]?.geraet||NACH_ID[u.anim]?.geraet||(u.typ==="gewicht"?"hantel":"koerper");
+const notiz=id=>hole("einst","n-"+id)?.text||"";
+function muskeln(tage=7){const m=Object.fromEntries(GRUPPEN.map(g=>[g,0]));einheiten().forEach(e=>{if(tageHer(e.start)>=tage)return;if(e.art==="lauf"){m.Beine+=2;return}e.uebungen.forEach(q=>{const u=uebung(q.id),n=q.saetze.filter(satzOk).length;if(!u||!n)return;if(u.muskel in m)m[u.muskel]+=n;(NACH_ID[u.id]?.neben||[]).forEach(g=>m[g]+=n/2)})});return m}
 function letzteSaetze(uid_,ausser){
   for(const e of einheiten()){if(e.id===ausser||e.art!=="gym")continue;const u=e.uebungen.find(x=>x.id===uid_);const s=u?.saetze.filter(satzOk);if(s?.length)return {saetze:s,start:e.start,ziel:u.ziel}}
   return null}
@@ -213,11 +217,11 @@ training(){
   return `<header class="tkopf"><button class="rund" data-act="abbruch" aria-label="Training beenden">${ico("zu")}</button><b>${esc(aktiv.name)}${aktiv.kurz?" · kurz":""}</b><button class="rund" data-act="tliste" aria-label="Alle Übungen">${ico("plaene")}</button></header>
   <nav class="fort" aria-label="Übungen">${aktiv.uebungen.map((q,i)=>`<button data-act="spring" data-i="${i}" class="${i===aktiv.i?"da ":""}${q.saetze.every(z=>z.ok)?"ok":""}" aria-label="${esc(q.name)}"${i===aktiv.i?' aria-current="step"':""}><i></i></button>`).join("")}</nav>
   <section class="ueb"><button class="uanim" data-act="info" data-id="${esc(x.id)}" aria-label="So geht ${esc(x.name)}">${anim(animId(u))}</button>
-   <h1>${esc(x.name)}</h1><p class="ziel">${zielText(x.ziel,x.typ)}${l?` · letztes Mal ${l.saetze.map(z=>satzText(z,x.typ)).join(", ")}`:""}</p>
+   <h1>${esc(x.name)}</h1>${notiz(x.id)?`<p class="notiz">${esc(notiz(x.id))}</p>`:""}<p class="ziel">${zielText(x.ziel,x.typ)}${l?` · letztes Mal ${l.saetze.map(z=>satzText(z,x.typ)).join(", ")}`:""}</p>
    ${x.mehr?`<p class="mehr">Letztes Mal alles geschafft. Heute eine Stufe mehr.</p>`:!l&&x.typ==="gewicht"?`<p class="mehr">Erstes Mal: Nimm so viel, dass am Ende noch etwa zwei saubere Wiederholungen gehen würden.</p>`:""}</section>
-  <ol class="saetze">${x.saetze.map((z,i)=>i===k?`<li class="jetzt"><p>Satz ${i+1} von ${x.saetze.length}</p>${zeit?"":step("kg",z.kg,x.typ==="koerper"?"Zusatzgewicht":"Gewicht",x.typ==="koerper"?"kg extra":"kg")}${step("wdh",z.wdh,zeit?"Sekunden":"Wiederholungen",zeit?"Sek.":"Wdh.")}</li>`
-    :`<li class="${z.ok?"ok":""}"><button data-act="satz" data-i="${i}"${z.ok?"":" disabled"}><span>${i+1}</span><b>${satzText(z,x.typ)}</b>${z.ok?ico("haken"):""}</button></li>`).join("")}</ol>
-  <div class="satzakt"><button class="link" data-act="satzplus">+ Satz</button>${x.saetze.length>1&&!fertig?`<button class="link" data-act="satzminus">− Satz</button>`:""}</div>
+  <ol class="saetze">${x.saetze.map((z,i)=>i===k?`<li class="jetzt"><p>${z.warm?"Aufwärmsatz":`Satz ${x.saetze.slice(0,i+1).filter(q=>!q.warm).length} von ${x.saetze.filter(q=>!q.warm).length}`}</p>${zeit?"":step("kg",z.kg,x.typ==="koerper"?"Zusatzgewicht":"Gewicht",x.typ==="koerper"?"kg extra":"kg")}${step("wdh",z.wdh,zeit?"Sekunden":"Wiederholungen",zeit?"Sek.":"Wdh.")}</li>`
+    :`<li class="${z.ok?"ok":""}"><button data-act="satz" data-i="${i}"${z.ok?"":" disabled"}><span>${z.warm?"W":x.saetze.slice(0,i+1).filter(q=>!q.warm).length}</span><b>${satzText(z,x.typ)}</b>${z.ok?ico("haken"):""}</button></li>`).join("")}</ol>
+  <div class="satzakt"><button class="link" data-act="satzplus">+ Satz</button>${x.saetze.length>1&&!fertig?`<button class="link" data-act="satzminus">− Satz</button>`:""}${x.typ==="gewicht"&&!x.saetze.some(q=>q.ok||q.warm)?`<button class="link" data-act="warm">+ Aufwärmsatz</button>`:""}<button class="link" data-act="tausch">Gerät besetzt?</button></div>
   <div class="unten">${aktiv.pause?`<div id="pause" class="pause"><i id="pbalken"></i><div><span id="plabel">Pause</span><b id="pzeit">0:00</b></div><button data-act="p30">+30</button><button data-act="phalt">${aktiv.pause.rest!=null?"Weiter":"Stopp"}</button><button data-act="pweg" aria-label="Pause beenden">${ico("zu")}</button></div>`:""}
    ${alles?`<button class="gross" data-act="fertig">Training abschließen</button>`:fertig?`<button class="gross" data-act="next">Nächste Übung</button>`:`<button class="gross" data-act="ok">Satz fertig</button>`}</div>`},
 
@@ -230,7 +234,7 @@ lauf(){
   <div class="unten"><div class="drei"><button data-act="lzur" aria-label="Abschnitt zurück">${ico("zurueck")}</button><button class="gross" data-act="lhalt">${aktiv.laeuft?"Anhalten":"Weiter"}</button><button data-act="lvor" aria-label="Abschnitt überspringen">${ico("weiter")}</button></div><button class="leise" data-act="lende">Lauf beenden und eintragen</button></div>`},
 
 plaene(){
-  return kopf("Pläne",`<button class="rund hell" data-act="tneu" aria-label="Neues Training">${ico("plus")}</button>`)+`<p class="lead">Deine Trainings. Alles lässt sich ändern, und du kannst eigene bauen.</p>
+  return kopf("Pläne",`<button class="rund hell" data-act="tneu" aria-label="Neues Training">${ico("plus")}</button>`)+`<p class="lead">Deine Trainings. Alles lässt sich ändern, und du kannst eigene bauen.</p><button class="bauknopf" data-act="baukasten">Workout zusammenstellen lassen</button>
   <ul class="karten">${trainings().map(t=>`<li><button data-act="tedit" data-id="${esc(t.id)}"><h2>${esc(t.name)}</h2><p>${t.art==="lauf"?`Woche ${STUFEN[laufStufe().i].wochen}: ${kurzName(t)}, je 1 Min. gehen`:t.uebungen.map(z=>esc(name(uebung(z.id)))).join(", ")||"Noch leer"}</p><small>${t.plan?"Im Wochenplan":"Nicht im Wochenplan"}</small></button><button class="mini" data-act="start" data-id="${esc(t.id)}">Starten</button></li>`).join("")}</ul>`},
 
 uebungen(){
@@ -243,7 +247,7 @@ kurven(){
   if(!e.length)return kopf("Kurven")+`<section class="nix">${anim("beinpresse")}<h2>Noch keine Kurve.</h2><p>Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p><a class="gross" href="#heute">Zum Training</a></section>`;
   if(!kurve||(kurve!=="lauf"&&!ids.includes(kurve))||(kurve==="lauf"&&!hatLauf))kurve=ids[0]||"lauf";
   return kopf("Kurven")+`<label class="wahl"><span>Übung</span><select data-act="kurve">${hatLauf?`<option value="lauf"${kurve==="lauf"?" selected":""}>Laufband</option>`:""}${ids.map(i=>`<option value="${esc(i)}"${kurve===i?" selected":""}>${esc(nameVon(i))}</option>`).join("")}</select></label>
-  ${diagramm()}<h2>Alle Trainings</h2><ul class="liste">${e.slice(0,mehr).map(zeileEinheit).join("")}</ul>${e.length>mehr?`<button class="leise" data-act="mehr">Mehr anzeigen</button>`:""}`},
+  ${diagramm()}${koerperkarte()}${kalender()}${bestwerte()}<h2>Alle Trainings</h2><ul class="liste">${e.slice(0,mehr).map(zeileEinheit).join("")}</ul>${e.length>mehr?`<button class="leise" data-act="mehr">Mehr anzeigen</button>`:""}`},
 
 konto(){
   const s=einst();
@@ -282,6 +286,17 @@ function diagramm(){
   <text x="${l}" y="${H-6}">${p.length>1?datum(t0).slice(4):""}</text><text x="${B-re}" y="${H-6}" text-anchor="end">${datum(t1).slice(4)}</text></svg>
   <p class="ktxt">${esc(p[i].txt)}</p>${p.length===1?`<p class="ktxt">Ab dem zweiten Mal wird daraus eine Kurve.</p>`:""}
   ${r.typ==="gewicht"?`<div class="chips"><button data-act="kmodus" data-m="kg" aria-pressed="${kModus==="kg"}">Gewicht</button><button data-act="kmodus" data-m="kraft" aria-pressed="${kModus==="kraft"}">Kraftwert</button></div>${kModus==="kraft"?`<p class="ktxt">Der Kraftwert schätzt aus Gewicht und Wiederholungen, wie viel du einmal schaffen würdest. So steigt die Kurve auch, wenn du mehr Wiederholungen machst.</p>`:""}`:""}</section>`}
+
+/* Körperkarte, Kalender, Bestwerte */
+function koerperkarte(){const m=muskeln(),leer=GRUPPEN.filter(g=>!m[g]),st=v=>v<=0?0:v<4?1:v<8?2:3;
+  return `<section><h2>Deine Muskeln</h2><p class="ktxt">Letzte 7 Tage. Je heller, desto mehr Sätze.</p><div class="karte"><div class="leute">${KOERPER.map(([n,t])=>`<figure><svg viewBox="0 0 100 200" role="img" aria-label="${n}">${t.map(([g,d])=>`<path class="m${g?st(m[g]):"k"}" d="${d}"/>`).join("")}</svg><figcaption>${n}</figcaption></figure>`).join("")}</div>
+  <ul>${GRUPPEN.map(g=>`<li><i class="m${st(m[g])}"></i>${g}<b>${fmt(m[g])}</b></li>`).join("")}</ul></div>${leer.length?`<p class="ktxt">Noch nicht dran: ${leer.join(", ")}.</p>`:`<p class="ktxt">Alles war dran.</p>`}</section>`}
+function kalender(){const e=einheiten(),W=16,s=wochenstart(Date.now());s.setDate(s.getDate()-(W-1)*7);const zaehl={};e.forEach(x=>{const k=tagNull(x.start).getTime();zaehl[k]=(zaehl[k]||0)+1});
+  let serie=0;for(let w=0;;w++){const a=wochenstart(Date.now());a.setDate(a.getDate()-7*w);const b=new Date(a);b.setDate(b.getDate()+7);const n=e.filter(x=>x.start>=a&&x.start<b).length;if(n)serie++;else if(w)break;if(w>520)break}
+  let z="";for(let i=0;i<W*7;i++){const d=new Date(s);d.setDate(d.getDate()+i);const n=zaehl[d.getTime()]||0;z+=`<i class="${d>Date.now()?"zu":n?"an":""}"></i>`}
+  return `<section><h2>Dranbleiben</h2><p class="ktxt">${serie>1?`${serie} Wochen in Folge trainiert.`:"Die letzten 16 Wochen."}</p><div class="kal" role="img" aria-label="Trainingstage der letzten 16 Wochen">${z}</div></section>`}
+function bestwerte(){const b={};einheiten().forEach(e=>(e.uebungen||[]).forEach(u=>u.saetze.filter(satzOk).forEach(s=>{const w=u.typ==="gewicht"?kraft(s):s.wdh+(s.kg||0)/100;if(!b[u.id]||w>b[u.id].w)b[u.id]={w,s,typ:u.typ,t:e.start}})));const l=Object.entries(b).sort((x,y)=>y[1].t-x[1].t);
+  return l.length?`<details><summary><h2>Bestwerte</h2></summary><ul class="liste">${l.map(([id,x])=>`<li><button class="zeile" data-act="zurkurve" data-id="${esc(id)}"><span><b>${esc(nameVon(id))}</b><small>${datum(x.t)}</small></span><b>${satzText(x.s,x.typ)}</b></button></li>`).join("")}</ul></details>`:""}
 
 /* ---------- Konto ---------- */
 const anmeldung=()=>`<section class="kasten"><h2>${kTab==="neu"?"Konto erstellen":"Anmelden"}</h2><p>${kTab==="neu"?"Forge ist privat. Du brauchst einen Einladungscode.":"Dann sind deine Trainings auf allen Geräten gleich. Was du schon eingetragen hast, kommt mit."}</p>
@@ -324,7 +339,7 @@ $("#blatt").addEventListener("click",e=>{if(e.target===$("#blatt"))blattZu()});
 let tt=0;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("an");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("an"),2600)}
 
 function uebungInfo(id){const u=uebung(id);if(!u)return;const l=letzteSaetze(id);
-  blatt(u.name,`${anim(animId(u),"breit")}<p class="tipp">${esc(u.tipp||"Kein Hinweis hinterlegt.")}</p><p class="ktxt">${esc(u.muskel)}${l?` · zuletzt ${herText(l.start)}: ${l.saetze.map(s=>satzText(s,u.typ)).join(", ")}`:""}</p>${seite().v==="training"?"":`<div class="reihe">${l?`<button data-act="zurkurve" data-id="${esc(id)}">Kurve ansehen</button>`:""}<button data-act="uedit" data-id="${esc(id)}">Bearbeiten</button></div>`}`)}
+  blatt(u.name,`${anim(animId(u),"breit")}<p class="tipp">${esc(u.tipp||"Kein Hinweis hinterlegt.")}</p><p class="ktxt">${esc(u.muskel)}${l?` · zuletzt ${herText(l.start)}: ${l.saetze.map(s=>satzText(s,u.typ)).join(", ")}`:""}</p><label class="feld"><span>Deine Notiz, zum Beispiel die Sitzhöhe</span><input id="unotiz" maxlength="120" autocomplete="off" value="${esc(notiz(id))}"></label><button data-act="notiz" data-id="${esc(id)}">Notiz speichern</button>${seite().v==="training"?"":`<div class="reihe">${l?`<button data-act="zurkurve" data-id="${esc(id)}">Kurve ansehen</button>`:""}<button data-act="uedit" data-id="${esc(id)}">Bearbeiten</button></div>`}`)}
 function uebungForm(id){
   const u=id?uebung(id):{name:"",muskel:"Beine",typ:"gewicht",schritt:2.5,start:10,tipp:"",anim:""};
   const M=["Beine","Brust","Rücken","Schultern","Arme","Bauch","Ausdauer"];
@@ -354,12 +369,12 @@ function laufEnde(){
   const z=laufZeit();let s=0,j=0;aktiv.phasen.forEach(p=>{const d=grenze(z-s,0,p.s);if(p.j)j+=d;s+=p.s});if(aktiv.laeuft){aktiv.vorher=z;aktiv.laeuft=false;aktivSichern()}
   blatt("Lauf eintragen",`<label class="feld"><span>Minuten gejoggt (ohne Gehpausen)</span><input id="lmin" inputmode="decimal" value="${fmt(Math.round(j/30)/2)}"></label><p>Wie war's?</p><div class="reihe zweier"><button class="gross" data-act="lsave" data-schwer="">Hat gepasst</button><button data-act="lsave" data-schwer="1">Zu schwer</button></div><p class="ktxt">Bei „Zu schwer“ bleibst du auf dieser Stufe.</p>`)}
 function abschluss(){
-  const e={id:aktiv.id,trainingId:aktiv.trainingId,name:aktiv.name,art:"gym",kurz:aktiv.kurz,start:aktiv.start,ende:Date.now(),uebungen:aktiv.uebungen.map(({mehr,...u})=>({...u,saetze:u.saetze.filter(satzOk)})).filter(u=>u.saetze.length)};
+  const e={id:aktiv.id,trainingId:aktiv.trainingId,name:aktiv.name,art:"gym",kurz:aktiv.kurz,start:aktiv.start,ende:Date.now(),uebungen:aktiv.uebungen.map(({mehr,...u})=>({...u,saetze:u.saetze.filter(s=>s.ok&&s.wdh!=null)})).filter(u=>u.saetze.some(satzOk))};
   if(!e.uebungen.length){aktiv=null;aktivSichern();geh("heute");return}
   const rek=e.uebungen.filter(u=>{const alt=einheiten().flatMap(x=>(x.uebungen||[]).filter(q=>q.id===u.id).flatMap(q=>q.saetze.filter(satzOk)));if(!alt.length)return false;const w=s=>u.typ==="gewicht"?kraft(s):s.wdh+(s.kg||0);return Math.max(...u.saetze.map(w))>Math.max(...alt.map(w))});
   setze("einheit",e.id,e);aktiv=null;aktivSichern();wachbleiben();geh("heute");
   const n=einheiten().filter(x=>x.start>=wochenstart(Date.now())).length;
-  blatt("Geschafft.",`<p class="riesig">${e.uebungen.reduce((s,u)=>s+u.saetze.length,0)} <small>Sätze in ${Math.max(1,Math.round((e.ende-e.start)/60000))} Minuten</small></p><p class="tipp">Das war Einheit ${n} diese Woche.</p>${rek.length?`<p class="mehr">Neuer Bestwert: ${rek.map(u=>esc(u.name)).join(", ")}</p>`:""}<button class="gross" data-act="bzu">Fertig</button>`)}
+  blatt("Geschafft.",`<p class="riesig">${e.uebungen.reduce((s,u)=>s+u.saetze.filter(satzOk).length,0)} <small>Sätze in ${Math.max(1,Math.round((e.ende-e.start)/60000))} Minuten</small></p><p class="tipp">Das war Einheit ${n} diese Woche.</p>${rek.length?`<p class="mehr">Neuer Bestwert: ${rek.map(u=>esc(u.name)).join(", ")}</p>`:""}<button class="gross" data-act="bzu">Fertig</button>`)}
 
 /* ---------- Aktionen ---------- */
 const akt=()=>{const x=aktiv.uebungen[aktiv.i];return {x,k:x.saetze.findIndex(s=>!s.ok)}};
@@ -371,11 +386,23 @@ const A={
  offen:d=>geh(d.z),neustart(d){aktiv=null;letztePhase=null;aktivSichern();blattZu();trainingStart(d.id,!!d.kurz)},
  minus(d){const {x,k}=akt();feldSetzen(d.feld,(x.saetze[k][d.feld]||0)-schrittVon(x,d.feld))},plus(d){const {x,k}=akt();feldSetzen(d.feld,(x.saetze[k][d.feld]||0)+schrittVon(x,d.feld))},
  ok(){tonFrei();const {x,k}=akt();if(k<0)return;const s=x.saetze[k];if(!s.wdh){toast(x.typ==="zeit"?"Trag die Sekunden ein":"Trag die Wiederholungen ein");return}
-  s.ok=true;const nx=x.saetze[k+1];if(s.kg!=null)x.saetze.slice(k+1).forEach(z=>{if(!z.ok)z.kg=s.kg});
+  s.ok=true;const nx=x.saetze[k+1];if(s.kg!=null&&!s.warm)x.saetze.slice(k+1).forEach(z=>{if(!z.ok)z.kg=s.kg});
   if(aktiv.uebungen.every(q=>q.saetze.every(z=>z.ok)))aktiv.pause=null;else pauseStart();
   if(!nx&&x.saetze.every(z=>z.ok)){const n=aktiv.uebungen.findIndex(q=>q.saetze.some(z=>!z.ok));if(n>=0)aktiv.i=n}
   aktivSichern();zeige(true)},
  satz(d){const {x}=akt();x.saetze[+d.i].ok=false;const s=x.saetze.splice(+d.i,1)[0],k=x.saetze.findIndex(z=>!z.ok);x.saetze.splice(k<0?x.saetze.length:k,0,s);aktivSichern();zeige(true)},
+warm(){const {x}=akt(),s=x.saetze[0],sch=uebung(x.id)?.schritt||2.5;x.saetze.unshift({kg:Math.max(0,Math.round(s.kg/2/sch)*sch),wdh:10,ok:false,warm:true});aktivSichern();zeige(true)},
+ tausch(){const {x}=akt(),m=uebung(x.id)?.muskel,da=aktiv.uebungen.map(q=>q.id),l=uebungen().filter(u=>u.muskel===m&&!da.includes(u.id));
+  blatt("Gerät besetzt?",`${aktiv.uebungen.some((q,i)=>i!==aktiv.i&&q.saetze.some(s=>!s.ok))?`<button data-act="spaeterdran">Später machen, erst die nächste Übung</button>`:""}${l.length?`<p class="tipp">Oder nimm dafür eine andere Übung für ${esc(m)}:</p><ul class="liste">${l.map(u=>`<li><button class="zeile" data-act="tauschok" data-id="${esc(u.id)}">${anim(animId(u),"thumb",true)}<span><b>${esc(u.name)}</b><small>${Object.fromEntries(GERAETE)[geraetVon(u)]}</small></span></button></li>`).join("")}</ul>`:""}`)},
+ spaeterdran(){const q=aktiv.uebungen.splice(aktiv.i,1)[0];aktiv.uebungen.push(q);const n=aktiv.uebungen.findIndex(z=>z.saetze.some(s=>!s.ok));aktiv.i=Math.max(0,n);aktivSichern();blattZu();zeige()},
+ tauschok(d){const {x}=akt(),u=uebung(d.id),zeit=u.typ==="zeit",z=zeit===(x.typ==="zeit")?x.ziel:zeit?{saetze:x.ziel.saetze,von:30,bis:45}:{saetze:x.ziel.saetze,von:8,bis:12},neu=neueUebung({id:d.id,...z}),fertig=x.saetze.filter(s=>s.ok);
+  if(fertig.some(satzOk)){const rest=x.saetze.filter(s=>!s.ok&&!s.warm).length;x.saetze=fertig;neu.saetze=neu.saetze.slice(0,Math.max(1,rest));aktiv.uebungen.splice(++aktiv.i,0,neu)}else aktiv.uebungen[aktiv.i]=neu;aktivSichern();blattZu();zeige()},
+ notiz(d){const t=$("#unotiz").value.trim();setze("einst","n-"+d.id,{text:t},!t);blattZu();zeige(true);toast("Notiz gespeichert")},
+ baukasten(){bk=bk||{g:["maschine"],m:[]};baukasten()},bk(d){const l=bk[d.k],i=l.indexOf(d.v);i<0?l.push(d.v):l.splice(i,1);baukasten()},
+ bkbauen(){const pool=uebungen().filter(u=>bk.g.includes(geraetVon(u))),m=bk.m.length?bk.m:GRUPPEN,je=Object.fromEntries(m.map(g=>[g,misch(pool.filter(u=>u.muskel===g))])),l=[];
+  for(let k=0;k<4&&l.length<6;k++)for(const g of m)if(l.length<6&&je[g][k])l.push(je[g][k]);
+  if(!l.length){toast("Dafür gibt es keine passende Übung. Wähl mehr Geräte aus.");return}
+  entwurf={id:"t-"+uid(),neu:true,name:bk.m.length&&bk.m.length<4?bk.m.join(" und "):"Ganzkörper",art:"gym",plan:false,ort:"",uebungen:l.map(u=>u.typ==="zeit"?{id:u.id,saetze:3,von:30,bis:45}:{id:u.id,saetze:3,von:8,bis:12})};trainingForm()},
  satzplus(){const {x}=akt(),l=x.saetze.at(-1);x.saetze.push({kg:l.kg,wdh:l.wdh,ok:false});aktivSichern();zeige(true)},
  satzminus(){const {x}=akt();const i=x.saetze.findLastIndex(s=>!s.ok);if(i>=0&&x.saetze.length>1)x.saetze.splice(i,1);aktivSichern();zeige(true)},
  spring(d){aktiv.i=+d.i;aktivSichern();blattZu();zeige(true)},next(){const n=aktiv.uebungen.findIndex(q=>q.saetze.some(z=>!z.ok));aktiv.i=n<0?aktiv.i:n;aktivSichern();zeige(true)},
@@ -412,12 +439,14 @@ const A={
  eteil:d=>codeTeilen(d.c),async eweg(d){const {error}=await sb.rpc("einladung_widerrufen",{p_code:d.c});toast(error?"Das hat nicht geklappt":"Code zurückgezogen");einladungenZeigen()},
  export(){const b=new Blob([JSON.stringify({app:"forge",v:1,items:Object.values(items).filter(x=>!x.weg)},null,1)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="forge-sicherung.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},
  import(){$("#datei").click()},
- vorlagen(){let n=0;Object.values(items).forEach(x=>{if(!x.weg)return;const v=x.art==="uebung"?NACH_ID[x.id.slice(7)]:x.art==="training"?VORLAGEN.find(t=>t.id===x.id.slice(9)):null;if(!v)return;const {a,b,fest,bew,akt,front,tempo,...rein}=v;setze(x.art,v.id,structuredClone(rein));n++});toast(n?`${n} zurückgeholt`:"Es fehlt keine Vorlage");zeige(true)},
+ vorlagen(){let n=0;Object.values(items).forEach(x=>{if(!x.weg)return;const v=x.art==="uebung"?NACH_ID[x.id.slice(7)]:x.art==="training"?VORLAGEN.find(t=>t.id===x.id.slice(9)):null;if(!v)return;const {a,b,fest,bew,akt,front,tempo,geraet,neben,...rein}=v;setze(x.art,v.id,structuredClone(rein));n++});toast(n?`${n} zurückgeholt`:"Es fehlt keine Vorlage");zeige(true)},
  daten(){blatt("Was wird gespeichert?",`<p class="tipp">Nur, was du einträgst: Trainings, Gewichte, Wiederholungen, Minuten und deine Einstellungen. Mit Konto kommen E-Mail und verschlüsseltes Passwort dazu.</p><p class="tipp">Die Daten liegen bei Supabase in Frankfurt. Andere Nutzer sehen sie nicht. Der Betreiber der App könnte sie als Verwalter der Datenbank technisch einsehen.</p><p class="tipp">Die Seite selbst kommt von GitHub Pages. Es gibt kein Tracking und keine Werbung. Konto und Daten kannst du jederzeit löschen.</p>`)},
  kontoweg(){sicher("Konto löschen?","Alle Trainings werden endgültig gelöscht, auf allen Geräten. Das lässt sich nicht rückgängig machen.",async()=>{const {error}=await sb.rpc("konto_loeschen");if(error){toast("Das hat nicht geklappt. Bist du online?");return}await sb.auth.signOut({scope:"local"}).catch(()=>{});geraetLeeren();nutzer=null;blattZu();geh("heute");toast("Konto gelöscht")})},
  bzu:blattZu,ja(){const f=jaFn;jaFn=null;f&&f()}
 };
 async function abmelden(){await sb.auth.signOut({scope:"local"}).catch(()=>{});nutzer=null;geraetLeeren();blattZu();geh("heute");toast("Abgemeldet")}
+let bk=null;const misch=l=>l.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+function baukasten(){const e=entwurf,c=(k,v,t)=>`<button data-act="bk" data-k="${k}" data-v="${v}" aria-pressed="${bk[k].includes(v)}">${t}</button>`;blatt("Workout zusammenstellen",`<p>Was hast du da?</p><div class="chips um">${GERAETE.map(([v,t])=>c("g",v,t)).join("")}</div><p>Was willst du trainieren?</p><div class="chips um">${GRUPPEN.map(g=>c("m",g,g)).join("")}</div><p class="ktxt">Nichts gewählt heißt Ganzkörper. Du kannst danach noch alles ändern.</p><button class="gross" data-act="bkbauen">Workout bauen</button>`);entwurf=e}
 let jaFn=null;function sicher(t,txt,fn){jaFn=fn;const e=entwurf;blatt(t,`<p class="tipp">${esc(txt)}</p><div class="reihe zweier"><button class="gefahr" data-act="ja">Ja, löschen</button><button data-act="bzu">Abbrechen</button></div>`);entwurf=e}
 function lspring(r){const z=laufZeit(),ph=laufPhase(z);if(!ph)return;const st=aktiv.phasen.slice(0,ph.i).reduce((s,p)=>s+p.s,0);let ziel=r>0?st+ph.p.s:(z-st>4||!ph.i)?st:st-aktiv.phasen[ph.i-1].s;aktiv.vorher=ziel;aktiv.seit=Date.now();letztePhase=null;aktivSichern();if(laufPhase(ziel))zeige(true);else laufEnde()}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b||b.disabled||["SELECT","INPUT"].includes(b.tagName))return;const f=A[b.dataset.act];if(f)f(b.dataset)});
@@ -438,9 +467,9 @@ async function importieren(inp){const f=inp.files[0];inp.value="";if(!f)return;
     const rein={
       uebung:d=>({id:d.id,name:T(d.name,60),muskel:T(d.muskel,20),typ:TYP.includes(d.typ)?d.typ:"gewicht",start:Z(d.start,0,500,0),schritt:Z(d.schritt,.25,50,2.5),tipp:T(d.tipp,400),anim:NACH_ID[d.anim]?d.anim:""}),
       training:d=>({id:d.id,name:T(d.name,40),art:d.art==="lauf"?"lauf":"gym",plan:!!d.plan,ort:T(d.ort,20),uebungen:ueb(d.uebungen).map(u=>({id:u.id,saetze:Z(u.saetze,1,10,3),von:Z(u.von,1,600,8),bis:Z(u.bis,1,600,12)}))}),
-      einheit:d=>({id:d.id,trainingId:T(d.trainingId,60),name:T(d.name,40),art:d.art==="lauf"?"lauf":"gym",kurz:!!d.kurz,start:Z(d.start,0,4e12,Date.now()),ende:Z(d.ende,0,4e12,null),...(d.art==="lauf"?{lauf:{minuten:Z(d.lauf?.minuten,0,600,0),stufe:Z(d.lauf?.stufe,0,3,0),schwer:!!d.lauf?.schwer}}:{uebungen:ueb(d.uebungen).map(u=>({id:u.id,name:T(u.name,60),typ:TYP.includes(u.typ)?u.typ:"gewicht",ziel:{saetze:Z(u.ziel?.saetze,1,10,3),von:Z(u.ziel?.von,1,600,8),bis:Z(u.ziel?.bis,1,600,12)},saetze:(Array.isArray(u.saetze)?u.saetze:[]).slice(0,20).map(s=>({kg:Z(s?.kg,0,999,null),wdh:Z(s?.wdh,0,3600,0),ok:!!s?.ok}))}))})}),
-      einst:d=>({pause:Z(d.pause,15,600,90),ton:d.ton!==false,ziel:Z(d.ziel,1,7,3)})};
-    let n=0;o.items.slice(0,20000).forEach(x=>{if(!rein[x?.art]||!x.daten)return;const id=x.art==="einst"?"app":x.daten.id;if(!ID.test(id))return;const key=x.art+":"+id,st=Z(x.stand,0,Date.now(),0);if(items[key]&&items[key].stand>=st)return;items[key]={id:key,art:x.art,daten:rein[x.art](x.daten),weg:false,stand:st};ausstehend.add(key);n++});
+      einheit:d=>({id:d.id,trainingId:T(d.trainingId,60),name:T(d.name,40),art:d.art==="lauf"?"lauf":"gym",kurz:!!d.kurz,start:Z(d.start,0,4e12,Date.now()),ende:Z(d.ende,0,4e12,null),...(d.art==="lauf"?{lauf:{minuten:Z(d.lauf?.minuten,0,600,0),stufe:Z(d.lauf?.stufe,0,3,0),schwer:!!d.lauf?.schwer}}:{uebungen:ueb(d.uebungen).map(u=>({id:u.id,name:T(u.name,60),typ:TYP.includes(u.typ)?u.typ:"gewicht",ziel:{saetze:Z(u.ziel?.saetze,1,10,3),von:Z(u.ziel?.von,1,600,8),bis:Z(u.ziel?.bis,1,600,12)},saetze:(Array.isArray(u.saetze)?u.saetze:[]).slice(0,20).map(s=>({kg:Z(s?.kg,0,999,null),wdh:Z(s?.wdh,0,3600,0),ok:!!s?.ok,...(s?.warm?{warm:true}:{})}))}))})}),
+      einst:(d,k)=>k.startsWith("n-")?{text:T(d.text,120)}:({pause:Z(d.pause,15,600,90),ton:d.ton!==false,ziel:Z(d.ziel,1,7,3)})};
+    let n=0;o.items.slice(0,20000).forEach(x=>{if(!rein[x?.art]||!x.daten)return;const id=x.art==="einst"?String(x.id).slice(6):x.daten.id;if(x.art==="einst"&&id!=="app"&&!id.startsWith("n-"))return;if(!ID.test(id))return;const key=x.art+":"+id,st=Z(x.stand,0,Date.now(),0);if(items[key]&&items[key].stand>=st)return;items[key]={id:key,art:x.art,daten:rein[x.art](x.daten,id),weg:false,stand:st};ausstehend.add(key);n++});
     sichern(LS.items,items);sichern(LS.aus,[...ausstehend]);senden();zeige(true);toast(n?`${n} Einträge geladen`:"Alles war schon da")
   }catch(e){toast("Das ist keine Forge-Sicherung")}}
 

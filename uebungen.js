@@ -141,6 +141,10 @@ const U=[
  a:{p:[86,78],t:84,ua:-140,la:-48,ua2:-52,la2:40,ka:-42,fa:-92,ka2:-112,fa2:-168},b:{p:[86,78],t:84,ua:-52,la:40,ua2:-140,la2:-48,ka:-112,fa:-168,ka2:-42,fa2:-92},
  fest:()=>strich(44,131,142,131,"p")+strich(138,130,150,58,"r")+strich(150,58,134,62,"g")+strich(44,BODEN,150,BODEN,"r"),bew:()=>""}
 ];
+/* Gerät und mitarbeitende Muskeln, für Baukasten und Körperkarte */
+const G={maschine:"beinpresse brustpresse rudern-kabel beinbeuger schulterpresse beinstrecker schraegbank latzug rueckenstrecker bauchmaschine trizeps",hantel:"seitheben kniebeuge bizepscurls kreuzheben-rum ausfallschritt rudern-kh wadenheben hipthrust",stange:"klimmzug beinheben",koerper:"plank liegestuetz crunch"};
+const NEBEN={brustpresse:["Arme","Schultern"],schraegbank:["Arme","Schultern"],liegestuetz:["Arme","Schultern","Bauch"],"rudern-kabel":["Arme"],latzug:["Arme"],klimmzug:["Arme"],"rudern-kh":["Arme"],schulterpresse:["Arme"],"kreuzheben-rum":["Rücken"],kniebeuge:["Bauch"],plank:["Schultern"],rueckenstrecker:["Beine"]};
+Object.entries(G).forEach(([g,l])=>l.split(" ").forEach(id=>{const u=U.find(x=>x.id===id);u.geraet=g;u.neben=NEBEN[id]||[]}));
 const NACH_ID=Object.fromEntries(U.map(u=>[u.id,u]));
 
 function zeichne(id,t){
@@ -178,5 +182,9 @@ const VORLAGEN=[
 {id:"gym-b",name:"Gym-Tag B",art:"gym",plan:true,ort:"Gym",uebungen:[satz("klimmzug",3,5,6),satz("beinstrecker",3,10,12),satz("schraegbank",3,8,12),satz("latzug",2,8,12),satz("rueckenstrecker",3,10,12),satz("seitheben",2,12,15),satz("bauchmaschine",3,10,15)]}
 ];
 const STUFEN=[{wochen:"1–2",runden:8,joggen:2},{wochen:"3–4",runden:7,joggen:3},{wochen:"5–6",runden:5,joggen:5},{wochen:"7–8",runden:3,joggen:10}];
-window.FORGE_DATEN={UEBUNGEN:U,NACH_ID,VORLAGEN,STUFEN,zeichne};
+/* Körperkarte: vorne und hinten, Farbe je Muskelgruppe von außen */
+const T=(m,d)=>[m,d],KOERPER=[
+ ["Vorne",[T(0,"M42 4h16q6 0 6 8v8q0 10-14 14Q36 30 36 20v-8q0-8 6-8Z"),T("Schultern","M34 39q-14 0-16 15l9 3q3-9 13-13ZM66 39q14 0 16 15l-9 3q-3-9-13-13Z"),T("Brust","M49 44v20q-12 6-20-3 0-14 11-16ZM51 44v20q12 6 20-3 0-14-11-16Z"),T("Arme","M17 57l9 3-5 30-9-2ZM83 57l-9 3 5 30 9-2ZM12 91l8 2-5 27-7-2ZM88 91l-8 2 5 27 7-2Z"),T("Bauch","M32 67q8 4 17 1v41q-12-3-15-12ZM68 67q-8 4-17 1v41q12-3 15-12Z"),T("Beine","M33 104q6 9 15 9l-2 45-13-2q-5-26 0-52ZM67 104q-6 9-15 9l2 45 13-2q5-26 0-52ZM34 162l11 1-3 34h-7ZM66 162l-11 1 3 34h7Z")]],
+ ["Hinten",[T(0,"M42 4h16q6 0 6 8v8q0 10-14 14Q36 30 36 20v-8q0-8 6-8Z"),T("Schultern","M34 39q-14 0-16 15l9 3q3-9 11-15ZM66 39q14 0 16 15l-9 3q-3-9-11-15Z"),T("Rücken","M49 37v61l-13-6q-6-16-7-34 4-14 20-21ZM51 37v61l13-6q6-16 7-34-4-14-20-21Z"),T("Arme","M17 57l9 3-5 30-9-2ZM83 57l-9 3 5 30 9-2ZM12 91l8 2-5 27-7-2ZM88 91l-8 2 5 27 7-2Z"),T("Beine","M35 96l14 5v18q-10 4-17-3ZM65 96l-14 5v18q10 4 17-3ZM32 121q8 5 16 2l-3 35-12-2ZM68 121q-8 5-16 2l3 35 12-2ZM34 162l11 1-3 34h-7ZM66 162l-11 1 3 34h7Z")]]];
+window.FORGE_DATEN={KOERPER,UEBUNGEN:U,NACH_ID,VORLAGEN,STUFEN,zeichne};
 })();
