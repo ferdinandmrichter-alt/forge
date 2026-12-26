@@ -1,6 +1,6 @@
 # Forge
 
-Trainings-App für den Homebildschirm: Gewichte und Wiederholungen, Pausen-Timer, Laufintervalle, Kurven, Übungen mit Animationen, eigene Übungen und Workouts.
+Trainings-App für den Homebildschirm: Gewichte, Pausen-Timer, Laufintervalle mit Ansagen, Kurven, Monatskalender mit Muster, Übungen mit animierter Figur, eigene Workouts, Essens-Checkliste und Einkaufsliste.
 
 - `index.html`, `style.css`, `app.js`: die App, ohne Build-Schritte
 - `uebungen.js`: Übungssammlung, Trainingsvorlagen, Laufstufen und Animationen

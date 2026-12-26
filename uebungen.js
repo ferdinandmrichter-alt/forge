@@ -147,32 +147,65 @@ const NEBEN={brustpresse:["Arme","Schultern"],schraegbank:["Arme","Schultern"],l
 Object.entries(G).forEach(([g,l])=>l.split(" ").forEach(id=>{const u=U.find(x=>x.id===id);u.geraet=g;u.neben=NEBEN[id]||[]}));
 const NACH_ID=Object.fromEntries(U.map(u=>[u.id,u]));
 
+/* ---------- Der Körper: Haut, Kleidung, Schatten und die arbeitenden Muskeln ---------- */
+const M={beinpresse:"quad po",brustpresse:"brust trizeps","rudern-kabel":"lat bizeps",beinbeuger:"ham",schulterpresse:"delt trizeps",plank:"bauch",klimmzug:"lat bizeps",beinstrecker:"quad",schraegbank:"brust delt",latzug:"lat bizeps",rueckenstrecker:"kreuz po",seitheben:"delt",bauchmaschine:"bauch",kniebeuge:"quad po",liegestuetz:"brust trizeps",bizepscurls:"bizeps",trizeps:"trizeps","kreuzheben-rum":"ham kreuz",ausfallschritt:"quad po","rudern-kh":"lat bizeps",crunch:"bauch",beinheben:"bauch",wadenheben:"wade",hipthrust:"po ham",laufen:"quad wade"};
+const plus=(p,q,f=1)=>[p[0]+q[0]*f,p[1]+q[1]*f],zw=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
+const richt=(a,b)=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/d,(b[1]-a[1])/d]};
+/* verjüngtes Glied: Hülle um zwei Kreise */
+function huelle(a,b,ra,rb){const u=richt(a,b),w=Math.atan2(u[1],u[0]),k=Math.acos(Math.max(-1,Math.min(1,(ra-rb)/(Math.hypot(b[0]-a[0],b[1]-a[1])||1)))),q=(p,r,x)=>[p[0]+Math.cos(x)*r,p[1]+Math.sin(x)*r];
+  return `M${pt(q(a,ra,w+k))}A${n(ra)} ${n(ra)} 0 1 1 ${pt(q(a,ra,w-k))}L${pt(q(b,rb,w-k))}A${n(rb)} ${n(rb)} 0 ${k>Math.PI/2?1:0} 1 ${pt(q(b,rb,w+k))}Z`}
+/* weiche geschlossene Form durch Punkte */
+function weich(p){const l=p.length;let d="M"+pt(p[0]);for(let i=0;i<l;i++){const a=p[(i-1+l)%l],b=p[i],c=p[(i+1)%l],e=p[(i+2)%l];d+=`C${pt([b[0]+(c[0]-a[0])/6,b[1]+(c[1]-a[1])/6])} ${pt([c[0]-(e[0]-b[0])/6,c[1]-(e[1]-b[1])/6])} ${pt(c)}`}return d+"Z"}
+const form=(k,d)=>`<path class="${k}" d="${d}"/>`;
+/* Glied mit Schattenseite; seite: +1 Vorderseite, -1 Rückseite */
+function glied(a,b,ra,rb,k){const u=richt(a,b),h=[-u[1],u[0]],o=h[1]>0||(h[1]===0&&h[0]<0)?h:[-h[0],-h[1]];
+  return form(k,huelle(a,b,ra,rb))+form(k+"s",huelle(plus(a,o,ra*.42),plus(b,o,rb*.42),ra*.56,rb*.56))}
+function bauch(a,b,f,g,ab,r,sei,k){const u=richt(a,b),v=[u[1],-u[0]];return form(k,huelle(plus(zw(a,b,f),v,ab*sei),plus(zw(a,b,g),v,ab*sei*.8),r,r*.62))}
+function fuss(f,z){const d=richt(f,z),s=[-d[1],d[0]],h=plus(plus(f,d,-2.6),s,.6),v=plus(plus(z,d,1.6),s,1.3);return form("schuh",huelle(h,v,3.9,2.5))+form("schuhs",huelle(plus(h,s,2.2),plus(v,s,1),1.7,1.5))+`<path class="sohle" d="M${pt(plus(h,s,4))}L${pt(plus(v,s,2.8))}"/>`}
+function beinBild(h,b,m){const [k,f,z]=b;
+  return glied(k,f,4.9,2.9,"haut")+bauch(k,f,.2,.55,-1.5,3.3,1,m.includes("wade")?"glut":"haut")+fuss(f,z)
+   +glied(h,k,7.4,5,"haut")+glied(h,zw(h,k,.56),8,6.9,"hose")+(m.includes("quad")?bauch(h,k,.3,.86,2.2,3.7,1,"glut"):"")+(m.includes("ham")?bauch(h,k,.3,.86,-2.4,3.6,1,"glut"):"")}
+function armBild(s,a,m){const [e,h]=a;
+  return glied(e,h,3.7,2.5,"haut")+glied(s,e,4.7,3.6,"haut")+(m.includes("bizeps")?bauch(s,e,.42,.84,1.2,2.9,1,"glut"):"")+(m.includes("trizeps")?bauch(s,e,.42,.86,-1.2,2.9,1,"glut"):"")
+   +glied(s,zw(s,e,.4),5.7,5,"hemd")+(m.includes("delt")?form("glut",huelle(plus(s,richt(s,e),-1.2),zw(s,e,.26),4.1,3.4)):"")+form("haut",huelle(h,plus(h,richt(e,h),2.6),2.9,2.5))}
+function kopfBild(s,g){const a=[Math.cos(rad(g)),-Math.sin(rad(g))],v=[Math.sin(rad(g)),Math.cos(rad(g))],c=plus(plus(s,a,15.5),v,1.2),P=(o,f)=>plus(plus(c,a,o),v,f);
+  return glied(plus(s,a,1),P(-5,-1.4),4,3.5,"haut")
+   +form("haut",weich([P(-8,4.4),P(-5.2,6.2),P(-3.4,6.2),P(-1.3,8),P(.8,6.6),P(5,6.5),P(8.4,3),P(8.8,-2),P(6,-6.4),P(0,-7),P(-4.6,-4.6),P(-7.4,.4)]))
+   +form("hauts",weich([P(-8,4.2),P(-6,3.4),P(-4,-1),P(-1,-4),P(-1,-6.6),P(-4.8,-4.6),P(-7.4,.4)]))
+   +form("haar",weich([P(5,6.8),P(9.2,4),P(10,-1.4),P(7.4,-7),P(1,-8),P(-3.8,-6),P(-1.6,-3.4),P(2.4,-2.4),P(5,1.8)]))
+   +`<circle class="hauts" cx="${n(P(-.6,-2.2)[0])}" cy="${n(P(-.6,-2.2)[1])}" r="1.7"/><circle class="auge" cx="${n(P(1.2,4.7)[0])}" cy="${n(P(1.2,4.7)[1])}" r=".8"/>`}
+function rumpfBild(h,t,m){const a=[Math.cos(rad(t)),-Math.sin(rad(t))],v=[Math.sin(rad(t)),Math.cos(rad(t))],P=(o,f)=>plus(plus(h,a,o),v,f);
+  return form("hemd",weich([P(42,-2.8),P(36,-7.6),P(24,-7.6),P(11,-5.6),P(0,-7.6),P(-3,-3),P(-3,4),P(2,6.8),P(12,6.2),P(27,8.8),P(35,7.4),P(41,3)]))
+   +form("hemds",weich([P(41,-3),P(36,-7.4),P(24,-7.4),P(11,-5.4),P(0,-7.4),P(-2,-3),P(10,-1.8),P(24,-3),P(36,-3)]))
+   +(m.includes("brust")?form("glut",weich([P(36,2.4),P(35.4,6.6),P(28,8.2),P(23.4,6.6),P(25,2.4)])):"")
+   +(m.includes("lat")?form("glut",weich([P(35,-6.4),P(26,-7),P(14,-5),P(15,-1.6),P(27,-.6),P(35,-2)])):"")
+   +(m.includes("bauch")?form("glut",weich([P(24,4.4),P(23,7.2),P(12,5.7),P(4,6),P(4,2.4),P(13,2)])):"")
+   +(m.includes("kreuz")?form("glut",weich([P(23,-7),P(12,-5.2),P(3,-6.4),P(3,-2.6),P(13,-1.4),P(23,-3)])):"")}
+const poBild=(h,k,m)=>{if(!m.includes("po"))return "";const u=richt(h,k),v=[u[1],-u[0]];return form("glut",huelle(plus(h,v,-3.4),plus(plus(h,u,6),v,-3.4),4,3.2))};
+
 function zeichne(id,t){
   const u=NACH_ID[id];if(!u)return "";
-  const h={};for(const k of new Set([...Object.keys(u.a),...Object.keys(u.b)]))h[k]=mix(u.a[k],u.b[k],t);
+  const m=(M[id]||"").split(" "),h={};for(const k of new Set([...Object.keys(u.a),...Object.keys(u.b)]))h[k]=mix(u.a[k],u.b[k],t);
   if(id==="laufen"){const lauf=f=>{const o=-86+36*Math.sin(f);return [o,o-14-72*Math.max(0,Math.cos(f))]},f=t*2*Math.PI,g=f+Math.PI;
     [h.ka,h.fa]=lauf(f);[h.ka2,h.fa2]=lauf(g);h.ua=-92+42*Math.sin(g);h.la=h.ua+88;h.ua2=-92+42*Math.sin(f);h.la2=h.ua2+88;h.p=[86,79-2.5*Math.abs(Math.cos(f))]}
-  const w=k=>u.akt.includes(k);
-  let s=`<path class="b" d="M14 ${BODEN}H190"/>`+u.fest();
+  let s=`<path class="b" d="M14 ${BODEN+2}H190"/>`+u.fest();
   if(u.front){
-    const cx=100,sy=h.y-RUMPF,f=[];
-    for(const v of [-1,1]){
-      const sc=[cx+v*10,sy+3],sp=(a,l,p)=>{const q=pol([0,0],a,l);return [p[0]+v*q[0],p[1]+q[1]]};
-      const e=sp(h.ua,OARM,sc),ha=sp(h.la,UARM,e);
-      f.push(linie([[cx+v*5,h.y],[cx+v*8,h.y+24],[cx+v*10,133],[cx+v*16,133]],"f"),linie([sc,e,ha],"f w"),hantel(ha));
-    }
-    return s+f.join("")+linie([[cx-10,sy+3],[cx+10,sy+3]],"f")+linie([[cx,sy+3],[cx,h.y],[cx-5,h.y]],"f")+linie([[cx,h.y],[cx+5,h.y]],"f")+`<circle class="kopf" cx="${cx}" cy="${n(sy-11)}" r="8"/>`;
+    const cx=100,y=h.y,sy=y-RUMPF+3,X=(v,x)=>cx+v*x;let b="",arm="";
+    for(const v of [-1,1]){const hu=[X(v,5.5),y],kn=[X(v,8),y+25],fu=[X(v,9),131];
+      b+=glied(kn,fu,4.9,2.9,"haut")+form("schuh",huelle([X(v,9.4),133],[X(v,12),134.4],3.4,2.7))+`<path class="sohle" d="M${n(X(v,7))} 137.4H${n(X(v,14.4))}"/>`+glied(hu,kn,7.2,5,"haut")+glied(hu,zw(hu,kn,.56),7.8,6.8,"hose");
+      const sp=(a,l,p)=>{const q=pol([0,0],a,l);return [p[0]+v*q[0],p[1]+q[1]]},sc=[X(v,12.5),sy+2],e=sp(h.ua,OARM,sc),ha=sp(h.la,UARM,e);
+      arm+=glied(e,ha,3.7,2.5,"haut")+glied(sc,e,4.8,3.7,"haut")+glied(sc,zw(sc,e,.4),5.8,5,"hemd")+form("glut",huelle(plus(sc,richt(sc,e),-1),zw(sc,e,.3),4.3,3.5))+hantel(ha)+`<circle class="haut" cx="${n(ha[0])}" cy="${n(ha[1])}" r="3"/>`}
+    const T=[[cx-5,sy-4],[cx-13,sy],[cx-14,sy+9],[cx-10.5,sy+22],[cx-10,y-1],[cx-8,y+3],[cx+8,y+3],[cx+10,y-1],[cx+10.500,sy+22],[cx+14,sy+9],[cx+13,sy],[cx+5,sy-4]];
+    return s+b+form("hemd",weich(T))+form("hemds",weich([[cx+4,sy-1],[cx+13,sy+1],[cx+13.500,sy+9],[cx+10,sy+22],[cx+9.500,y],[cx+3,y+1],[cx+5,sy+20]]))+glied([cx,sy-3],[cx,sy-9],4,3.6,"haut")
+      +form("haut",weich([[cx,sy-6],[cx-5,sy-9],[cx-6.6,sy-16],[cx-5.6,sy-22],[cx,sy-24.500],[cx+5.600,sy-22],[cx+6.600,sy-16],[cx+5,sy-9]]))
+      +form("haar",weich([[cx-6.800,sy-15],[cx-7.600,sy-21],[cx-4,sy-26],[cx+3,sy-26.500],[cx+7.600,sy-22],[cx+6.800,sy-15],[cx+5,sy-20],[cx-2,sy-21.500],[cx-5.400,sy-19.500]]))
+      +`<circle class="auge" cx="${cx-2.5}" cy="${n(sy-15.5)}" r=".8"/><circle class="auge" cx="${cx+2.5}" cy="${n(sy-15.5)}" r=".8"/>`+arm;
   }
-  const j=koerper(h);
-  if(j.bein2)s+=linie([j.hueft,...j.bein2],"f h");
-  if(j.arm2)s+=linie([j.sch,...j.arm2],"f h");
-  s+=u.bew(j,t);
-  s+=linie([j.hueft,...j.bein],"f"+(w("bein")?" w":""));
-  if(w("unterschenkel"))s+=linie(j.bein.slice(0,2),"f w");
-  s+=linie([j.hueft,j.sch],"f"+(w("rumpf")?" w":""));
-  s+=`<circle class="kopf" cx="${n(j.kopf[0])}" cy="${n(j.kopf[1])}" r="8"/>`;
-  if(j.arm){s+=linie([j.sch,...j.arm],"f"+(w("arm")?" w":""));if(w("unterarm"))s+=linie(j.arm,"f w")}
-  return s;
+  const j=koerper(h),z=[3.6,-1.8],v=l=>l&&l.map(p=>plus(p,z));
+  /* die hintere Körperseite leicht versetzt und dunkler gibt Tiefe */
+  s+=`<g class="fern">${beinBild(j.bein2?j.hueft:plus(j.hueft,z),j.bein2||v(j.bein),[])}${armBild(j.arm2?j.sch:plus(j.sch,z),j.arm2||v(j.arm),[])}</g>`;
+  const griffVorn=u.bew(j,t);
+  return s+griffVorn+rumpfBild(j.hueft,h.t,m)+form("hose",huelle(j.hueft,plus(j.hueft,[Math.cos(rad(h.t)),-Math.sin(rad(h.t))],3.500),7.900,7.200))+beinBild(j.hueft,j.bein,m)+poBild(j.hueft,j.bein[0],m)+kopfBild(j.sch,h.kn??h.t)+armBild(j.sch,j.arm,m);
 }
 
 const satz=(id,saetze,von,bis)=>({id,saetze,von,bis});

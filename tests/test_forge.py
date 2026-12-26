@@ -18,11 +18,12 @@ async def main():
     srv=subprocess.Popen([sys.executable,"-m","http.server",str(P),"-d",W],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(.6)
     async with async_playwright() as p:
         b=await p.chromium.launch(executable_path=os.environ.get("CHROME","/usr/bin/google-chrome"))
-        async def neu(w=390,h=844,fake=False):
+        async def neu(w=390,h=844,fake=False,erst=False):
             c=await b.new_context(viewport={"width":w,"height":h},has_touch=True,is_mobile=True)
             # Tests laufen immer ohne echte Datenbank
             async def cfg(r): await r.fulfill(body=FAKE if fake else "window.FORGE_CONFIG={}",content_type="text/javascript")
             await c.route("**/config.js*",cfg)
+            if not erst: await c.add_init_script("localStorage.setItem('forge.willkommen','true')")
             g=await c.new_page();g.on("pageerror",lambda e:ok("kein Skriptfehler",False,str(e)));return c,g
         items=lambda g:g.evaluate("JSON.parse(localStorage['forge.items']||'{}')")
         # 1 Training mit Gewicht, Timer, Neuladen
@@ -67,12 +68,27 @@ async def main():
         # 5 ohne Netz
         await g.goto(URL);await g.evaluate("navigator.serviceWorker.ready");await g.wait_for_timeout(600);await c.unroute("**/config.js*");await c.set_offline(True);await g.reload();ok("Startet ohne Netz",await g.locator(".start").count()==1);await c.set_offline(False);await c.close()
         # 6 Breiten
-        for w,h in((320,568),(390,844),(1280,800)):
+        for w,h in((320,568),(375,667),(390,844),(844,390),(820,1180),(1180,820),(1440,900)):
             c,g=await neu(w,h)
-            for s in("heute","plaene","uebungen","kurven","konto"):
+            for s in("heute","plaene","uebungen","kurven","essen","konto"):
                 await g.goto(URL+"#"+s);await g.wait_for_timeout(80);d=await g.evaluate("document.documentElement.scrollWidth-innerWidth");ok(f"{s} passt bei {w}px",d<=0,str(d))
             await g.goto(URL+"#heute");await g.click("[data-act=start]");await g.wait_for_timeout(100);ok(f"Training passt bei {w}px",await g.evaluate("document.documentElement.scrollWidth-innerWidth")<=0)
+            await g.click("[data-act=ok]");await g.wait_for_timeout(80);ok(f"Eingabe nicht verdeckt bei {w}x{h}",await g.evaluate("document.querySelector('.jetzt').getBoundingClientRect().bottom<=document.querySelector('.unten').getBoundingClientRect().top+1"))
             i=await g.evaluate("[...document.querySelectorAll('.step input')].every(e=>e.scrollWidth<=e.clientWidth+1)");ok(f"Zahlen passen bei {w}px",i);await c.close()
+        # 6b Startfragen, Kalender, Nachtragen, Essen
+        c,g=await neu(erst=True);await g.goto(URL);await g.click("[data-k=ort][data-v=koerper]");await g.click("[data-k=ziel][data-v=muskeln]");await g.click("[data-k=tage][data-v='2']");await g.click("[data-act=wkok]")
+        ok("Startfragen bauen einen Plan","ganzkörper" in (await g.inner_text(".start h1")).lower() and "von 2" in await g.inner_text(".woche"));await g.click(".start [data-act=start]");ok("Plan ohne Geräte läuft","Kniebeugen ohne Gewicht" in await g.inner_text(".ueb h1"));await g.click("[data-act=abbruch]");await g.click("[data-act=verwerfen]")
+        await g.goto(URL+"#kurven");await g.goto(URL+"#heute");await g.click("[data-act=mon][data-r='-1']");await g.click(".mgitter [data-act=tag] >> nth=9");await g.click("#blatt [data-act=nachtrag]");v=await g.input_value("#ndatum");ok("Nachtragen kennt den Tag",v.endswith("-10"),v)
+        await g.click("#blatt [data-act=nachok][data-id=laufband]");await g.fill("#nmin","22,5");await g.click("[data-act=nachlauf]");ok("Kalender zeigt den Lauf",await g.locator(".mgitter .l").count()==1 and "1 Laufen" in (await g.inner_text(".msumme")).replace("\n"," "),await g.inner_text(".msumme"))
+        await g.click(".mgitter [data-act=tag] >> nth=11");await g.click("#blatt [data-act=nachtrag]");await g.click("#blatt [data-act=nachok] >> nth=0")
+        while await g.locator("[data-act=ok]").count(): await g.click("[data-act=ok]")
+        ok("Beim Nachtragen kein Pausen-Timer",await g.locator("#pause").count()==0);await g.click(".unten [data-act=fertig]");await g.click("#blatt [data-act=bzu] >> nth=1");ok("Kalender zeigt das Gym",await g.locator(".mgitter .g").count()==1)
+        await g.click(".essenk [data-act=hak] >> nth=0");ok("Essen abgehakt","1 von 6" in await g.inner_text(".essenk"));await g.goto(URL+"#essen");ok("Haken auch auf der Essen-Seite",await g.locator("[data-w=essen][aria-checked=true]").count()==1)
+        await g.click("[data-act=ekprep]");await g.fill("#ekneu","<b>Skyr</b>");await g.press("#ekneu","Enter");n=await g.locator("[data-w=einkauf]").count();ok("Einkaufsliste",n==23 and "<b>Skyr</b>" in await g.inner_text("main"),str(n));await g.click("[data-w=einkauf] >> nth=0");await g.click("[data-act=ekweg]");ok("Erledigte entfernt",await g.locator("[data-w=einkauf]").count()==22)
+        await g.click("[data-act=essenedit]");await g.fill("#etext","Eiweiß zum Frühstück\nFrüh ins Bett");await g.click("[data-act=essensave]");ok("Checkliste angepasst, Haken bleibt",await g.locator("[data-w=essen]").count()==2 and await g.locator("[data-w=essen][aria-checked=true]").count()==1)
+        async with g.expect_download() as d: 
+            await g.goto(URL+"#konto");await g.click("[data-act=export]")
+        pf=await (await d.value).path();vor=len(await items(g));await g.evaluate("localStorage.removeItem('forge.items')");await g.reload();await g.set_input_files("#datei",pf);await g.wait_for_timeout(300);ok("Sicherung komplett wieder da",len(await items(g))==vor,f"{len(await items(g))}/{vor}");await c.close()
         # 7 Konto: Daten mitnehmen, Netzfehler nachsenden, Konten trennen
         c,g=await neu(fake=True);await g.goto(URL+"#uebungen");await g.click("[data-act=uneu]");await g.fill("#uname","Vorher");await g.click("[data-act=usave]")
         async def login(n): await g.goto(URL+"#konto");await g.fill("#kmail",n+"@test.de");await g.fill("#kpw","geheim-geheim");await g.click("#kform .gross");await g.wait_for_timeout(300)
@@ -83,6 +99,10 @@ async def main():
         await g.evaluate("window.kaputt=false;dispatchEvent(new Event('online'))");await g.wait_for_timeout(400);ok("Funkloch: wird nachgesendet",any((x["daten"] or {}).get("name")=="Funkloch" for x in await db()))
         await g.goto(URL+"#konto");await g.click("[data-act=abmelden]");await g.wait_for_timeout(300);ok("Nach Abmelden ist das Gerät leer",await items(g)=={})
         await login("ben");ok("Ben sieht nichts von Anna",await items(g)=={});await g.goto(URL+"#konto");await g.click("[data-act=abmelden]");await g.wait_for_timeout(200)
-        await login("anna");ok("Anna bekommt alles zurück",len(await items(g))==2);await c.close();await b.close()
+        await login("anna");ok("Anna bekommt alles zurück",len(await items(g))==2)
+        # Neues Gerät: Startfragen beantwortet, dann Anmeldung. Der Plan im Konto gewinnt.
+        await g.goto(URL+"#plaene");await g.click("[data-act=tedit]");await g.fill("#tname","Annas Plan");await g.click("[data-act=tsave]");await g.wait_for_timeout(200);alt=await db();await c.close()
+        c,g=await neu(fake=True,erst=True);await g.goto(URL);await g.evaluate("d=>localStorage.fakeDB=JSON.stringify(d)",alt);await g.click("[data-k=ort][data-v=hantel]");await g.click("[data-act=wkok]");await login("anna");await g.wait_for_timeout(200)
+        nd=[x for x in await db() if x["id"]=="training:gym-a"][0];ok("Neues Gerät überschreibt den Plan im Konto nicht",nd["daten"]["name"]=="Annas Plan",str(nd["daten"]["name"]));await g.goto(URL+"#plaene");ok("Annas Plan auf dem neuen Gerät","Annas Plan" in await g.inner_text(".karten"));await c.close();await b.close()
     srv.kill();print("\nAlles gut." if not fehler else f"\n{len(fehler)} Fehler");sys.exit(bool(fehler))
 asyncio.run(main())
