@@ -60,7 +60,7 @@ async def main():
         ok("Körperkarte und Kalender",await g.locator(".leute svg").count()==2 and await g.locator(".kal .an").count()>=1)
         # 4b Baukasten, Aufwärmsatz, Notiz, Tauschen
         await g.goto(URL+"#plaene");await g.click("[data-act=baukasten]");await g.click("[data-k=m][data-v=Brust]");await g.click("[data-k=m][data-v=Arme]");await g.click("[data-act=bkbauen]")
-        ok("Baukasten baut Brust und Arme",await g.input_value("#tname")=="Brust und Arme" and await g.locator(".bauen li").count()==3,await g.locator("#blatt").inner_text());await g.click("[data-act=tsave]")
+        ok("Baukasten baut Brust und Arme",await g.input_value("#tname")=="Brust und Arme" and await g.locator(".bauen li").count()==5,await g.locator("#blatt").inner_text());await g.click("[data-act=tsave]")
         await g.click(".karten li:has(h2:text-is('Gym-Tag A')) .mini");await g.click("[data-act=warm]");ok("Aufwärmsatz mit halbem Gewicht",await g.input_value("#in-kg")=="25" and "Aufwärmsatz" in await g.inner_text(".jetzt"),await g.input_value("#in-kg"));await g.click("[data-act=ok]");ok("Danach Satz 1 von 3","Satz 1 von 3" in await g.inner_text(".jetzt"))
         await g.click(".uanim");await g.fill("#unotiz","Sitz auf 4");await g.click("[data-act=notiz]");ok("Notiz steht beim Training","Sitz auf 4" in await g.inner_text(".ueb"))
         await g.click("[data-act=ok]");await g.click("[data-act=tausch]");await g.click("[data-act=tauschok][data-id=kniebeuge]");ok("Getauscht, geschaffter Satz bleibt","Kniebeugen" in await g.inner_text(".ueb h1") and await g.locator(".fort button").count()==7)
