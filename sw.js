@@ -1,6 +1,6 @@
 /* Forge offline: Seite, Skripte und config.js zuerst aus dem Netz (höchstens 3 s), sonst aus dem Speicher. */
-const CACHE="forge-9";
-const DATEIEN=["./","index.html","style.css","app.js","uebungen.js","config.js","vendor/supabase.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","apple-touch-icon.png","fonts/barlow-latin-500-normal.woff2","fonts/barlow-latin-600-normal.woff2","fonts/barlow-condensed-latin-600-normal.woff2","fonts/barlow-condensed-latin-700-normal.woff2"];
+const CACHE="forge-10";
+const DATEIEN=["./","index.html","style.css","app.js","uebungen.js","config.js","vendor/supabase.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","apple-touch-icon.png","fonts/inter.woff2"];
 /* GitHub Pages hält Dateien bis zu 10 Minuten im Zwischenspeicher. Der Zeitstempel umgeht das, Änderungen kommen sofort an. */
 const frisch=u=>{const x=new URL(u);x.search="?t="+Date.now();return x.href};
 /* no-cache, damit auch der Browser selbst nichts Altes behält */

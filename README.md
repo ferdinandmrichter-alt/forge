@@ -17,4 +17,4 @@ Trainings-App für den Homebildschirm: Gewichte, Pausen-Timer, Laufintervalle mi
 4. GitHub Pages: Branch `main`, Ordner `/`.
 5. In Forge mit dem Startcode registrieren. Danach lassen sich unter Konto Familie und Freunde einladen.
 
-Schrift: Barlow (SIL Open Font License). `vendor/supabase.js`: siehe Lizenz daneben.
+Schrift: Systemschrift, sonst Inter (SIL Open Font License). `vendor/supabase.js`: siehe Lizenz daneben.
