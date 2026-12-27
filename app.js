@@ -196,7 +196,7 @@ function trainingStart(id,kurz){
     if(!l.length){toast("Dieses Training hat noch keine Übungen");return}
     aktiv={id:uid(),trainingId:t.id,name:t.name,art:"gym",kurz:!!kurz,start:Date.now(),i:0,pause:null,uebungen:l.map(z=>neueUebung(z))};
   }
-  aktivSichern();geh(aktiv.art==="lauf"?"lauf":"training");wachbleiben()}
+  aktivSichern();geh(aktiv.art==="lauf"?"lauf":"training");wachbleiben();if(aktiv.art==="lauf")vorladen()}
 function neueUebung(z){const u=uebung(z.id),v=vorschlag(u,z);return {id:u.id,name:u.name,typ:u.typ,ziel:{saetze:z.saetze,von:z.von,bis:z.bis},saetze:v.saetze,mehr:v.mehr,...(v.tipp?{tipp:v.tipp}:{})}}
 const aktivSichern=()=>sichern(LS.aktiv,aktiv);
 
@@ -208,8 +208,24 @@ let ctx=null;
 function tonFrei(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}}
 function ton(mal=2,hz=880){if(navigator.vibrate)navigator.vibrate(mal>1?[180,90,180]:120);if(!einst().ton||!ctx)return;if(ctx.state!=="running")ctx.resume().catch(()=>{});
   try{for(let i=0;i<mal;i++){const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.28;o.frequency.value=hz;o.connect(g).connect(ctx.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.22);o.start(t);o.stop(t+.24)}}catch(e){}}
-function sag(t){if(!einst().stimme||!("speechSynthesis" in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="de-DE";speechSynthesis.speak(u)}catch(e){}}
-const ansage=p=>sag(`${p.j?"Jetzt joggen":p.n==="Gehen"?"Jetzt gehen":p.n}. ${p.s/60} ${p.s===60?"Minute":"Minuten"}.`);
+/* Ansagen: aufgenommene Stimme aus stimme/, sonst die Stimme des Geräts */
+const SATZ={start5:"Hey, schön, dass du da bist! Wir wärmen uns fünf Minuten auf, einfach zügig gehen.",start3:"Hey, schön, dass du da bist! Wir wärmen uns drei Minuten auf, einfach zügig gehen.",gehen:"Super gemacht! Jetzt eine Minute gehen und durchatmen.",aus5:"Klasse! Jetzt noch fünf Minuten gemütlich auslaufen.",minute:"Nur noch eine Minute, du schaffst das!",halb:"Die Hälfte hast du schon! Das läuft richtig gut.",letzte:"Das ist die letzte Runde! Ich glaub an dich.",ende:"Geschafft! Du kannst richtig stolz auf dich sein.",an:"Hey! Ab jetzt laufe ich mit dir."};
+STUFEN.forEach(x=>SATZ["j"+x.joggen]=`Und jetzt locker joggen, ${x.joggen} Minuten!`);
+const clips={};let laufend=null,sagNr=0;
+const clip=n=>clips[n]??=fetch(`stimme/${n}.mp3`).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((ja,nein)=>ctx.decodeAudioData(b,ja,nein))).catch(()=>{delete clips[n];return null});
+const vorladen=()=>{if(einst().stimme&&ctx)Object.keys(SATZ).forEach(clip)};
+function still(){sagNr++;try{laufend?.stop()}catch(e){}laufend=null;try{speechSynthesis.cancel()}catch(e){}}
+async function sag(...namen){if(!einst().stimme)return;still();const nr=sagNr;
+  const b=ctx?await Promise.race([Promise.all(namen.map(clip)),new Promise(f=>setTimeout(()=>f([null]),1200))]):[null];if(nr!==sagNr)return;
+  if(b.every(Boolean)&&ctx.state==="running"){let t=ctx.currentTime+.45;b.forEach(x=>{const q=ctx.createBufferSource();q.buffer=x;q.connect(ctx.destination);q.start(t);t+=x.duration+.15;laufend=q});return}
+  if(!("speechSynthesis" in window))return;try{const u=new SpeechSynthesisUtterance(namen.map(n=>SATZ[n]).join(" "));u.lang="de-DE";speechSynthesis.speak(u)}catch(e){}}
+function ansage(p,i=0){const j=aktiv.phasen.filter(q=>q.j).length,r=aktiv.phasen.slice(0,i+1).filter(q=>q.j).length;
+  if(!p.j)return sag(p.n==="Gehen"?"gehen":p.n==="Auslaufen"?"aus5":p.s<200?"start3":"start5");
+  sag("j"+p.s/60,...(j>1&&r===j?["letzte"]:j>2&&r===Math.floor(j/2)+1?["halb"]:[]))}
+/* in langen Abschnitten: Halbzeit und die letzte Minute */
+let zwischen="";
+function zwischenruf(ph){if(!ph.p.j||ph.p.s<300)return;const eine=aktiv.phasen.filter(q=>q.j).length===1,vorbei=ph.p.s-ph.rest,k=ph.rest<=60&&ph.rest>55?"minute":eine&&vorbei>=ph.p.s/2&&vorbei<ph.p.s/2+5?"halb":"";
+  if(k&&zwischen!==ph.i+k){zwischen=ph.i+k;sag(k)}}
 let wake=null;
 async function wachbleiben(){try{if(aktiv&&document.visibilityState==="visible"&&navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request("screen");wake.addEventListener("release",()=>wake=null)}else if(!aktiv&&wake)wake.release()}catch(e){wake=null}}
 const laufZeit=()=>aktiv.vorher+(aktiv.laeuft?(Date.now()-aktiv.seit)/1000:0);
@@ -225,9 +241,9 @@ function tick(){
   }
   if(aktiv.art==="lauf"){
     const z=laufZeit(),ph=laufPhase(z);
-    if(ph){if(letztePhase!==null&&ph.i!==letztePhase){ton(ph.p.j?2:1,ph.p.j?988:660);ansage(ph.p);if(v==="lauf"){letztePhase=ph.i;zeige(true);return}}letztePhase=ph.i;
+    if(ph){if(letztePhase!==null&&ph.i!==letztePhase){ton(ph.p.j?2:1,ph.p.j?988:660);ansage(ph.p,ph.i);if(v==="lauf"){letztePhase=ph.i;zeige(true);return}}letztePhase=ph.i;if(aktiv.laeuft)zwischenruf(ph);
       const e=$("#lzeit");if(e){e.textContent=uhr(Math.ceil(ph.rest));$("#lbalken").style.transform=`scaleX(${1-ph.anteil})`}}
-    else if(aktiv.laeuft){aktiv.vorher=aktiv.phasen.reduce((s,p)=>s+p.s,0);aktiv.laeuft=false;aktivSichern();ton(3);sag("Geschafft. Lauf eintragen.");letztePhase=null;if(v==="lauf")laufEnde()}
+    else if(aktiv.laeuft){aktiv.vorher=aktiv.phasen.reduce((s,p)=>s+p.s,0);aktiv.laeuft=false;aktivSichern();ton(3);sag("ende");letztePhase=null;if(v==="lauf")laufEnde()}
   }
 }
 setInterval(tick,250);
@@ -647,7 +663,7 @@ warm(){const {x}=akt(),s=x.saetze[0],sch=uebung(x.id)?.schritt||2.5;x.saetze.uns
  farbe(d){setzeEinst({farbe:d.f});zeige(true)},grund(d){setzeEinst({grund:d.g});zeige(true)},
  figur(){const s=einst();blatt("Deine Figur",`<div class="figwahl">${anim("bizepscurls")}</div>${Object.entries(FIGUR).map(([k,[n,l]])=>`<div><p class="ktxt">${n}</p><div class="farben" role="group" aria-label="${n}">${l.map((f,i)=>`<button data-act="figok" data-k="${k}" data-f="${f}" aria-label="${n}: ${f==="farbe"?"deine Farbe":"Farbe "+(i+1)}" aria-pressed="${(s[k]||(k==="haut"?l[1]:l[0]))===f}" style="--f:${f==="farbe"?"var(--glut)":f}"><i></i></button>`).join("")}</div></div>`).join("")}<button class="gross" data-act="bzu">Fertig</button>`)},
  figok(d){setzeEinst({[d.k]:d.f});farben();A.figur();$(`#blatt [data-k=${d.k}][data-f="${d.f}"]`)?.focus()},
- lton(){const an=!einst().stimme;setzeEinst({stimme:an});if(!an)try{speechSynthesis.cancel()}catch(e){}zeige(true);toast(an?"Ansagen an":"Ansagen aus");if(an)sag("Ansagen sind an.")},
+ lton(){const an=!einst().stimme;setzeEinst({stimme:an});if(!an)still();zeige(true);toast(an?"Ansagen an":"Ansagen aus");if(an)sag("an")},
  lvor(){lspring(1)},lzur(){lspring(-1)},lende:()=>laufEnde(),
  lsave(d){const m=zahl($("#lmin").value);if(m==null||m<=0||m>600){toast("Trag ein, wie viele Minuten du gejoggt bist");return}
   const roh=$("#lkmh").value.trim(),kmh=roh?zahl(roh):null;if(roh&&(kmh==null||kmh<1||kmh>30)){toast("Tempo zwischen 1 und 30 km/h, oder leer lassen");return}
@@ -691,7 +707,7 @@ function lspring(r){const z=laufZeit(),ph=laufPhase(z);if(!ph)return;const st=ak
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches?.("svg [data-act]")){e.preventDefault();A[e.target.dataset.act]?.(e.target.dataset)}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b||b.disabled||["SELECT","INPUT"].includes(b.tagName))return;const f=A[b.dataset.act];if(f){if(e.detail>1&&b.dataset.act==="ok")return;f(b.dataset)}});
 document.addEventListener("change",e=>{const t=e.target,a=t.dataset.act;
-  if(a==="kurve"){kurve=t.value;punkt=null;zeige(true)}else if(a==="epause")setzeEinst({pause:+t.value});else if(a==="eziel")setzeEinst({ziel:+t.value});else if(a==="estimme"){setzeEinst({stimme:t.checked});if(t.checked)sag("Ansagen sind an.")}else if(a==="eton"){setzeEinst({ton:t.checked});tonFrei();if(t.checked)ton(1)}
+  if(a==="kurve"){kurve=t.value;punkt=null;zeige(true)}else if(a==="epause")setzeEinst({pause:+t.value});else if(a==="eziel")setzeEinst({ziel:+t.value});else if(a==="estimme"){tonFrei();setzeEinst({stimme:t.checked});if(t.checked)sag("an")}else if(a==="eton"){setzeEinst({ton:t.checked});tonFrei();if(t.checked)ton(1)}
   else if(a==="eigenfarbe"){setzeEinst({farbe:t.value});zeige(true)}
   else if(a==="uanim")$("#uvor").innerHTML=t.value?anim(t.value):"";
   else if(t.id==="datei")importieren(t)});
