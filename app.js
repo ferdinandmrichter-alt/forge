@@ -216,6 +216,7 @@ const clip=n=>clips[n]??=fetch(`stimme/${n}.mp3`).then(r=>{if(!r.ok)throw 0;retu
 const vorladen=()=>{if(einst().stimme&&ctx)Object.keys(SATZ).forEach(clip)};
 function still(){sagNr++;try{laufend?.stop()}catch(e){}laufend=null;try{speechSynthesis.cancel()}catch(e){}}
 async function sag(...namen){if(!einst().stimme)return;still();const nr=sagNr;
+  if(ctx&&ctx.state!=="running")await Promise.race([ctx.resume().catch(()=>{}),new Promise(f=>setTimeout(f,600))]);
   const b=ctx?await Promise.race([Promise.all(namen.map(clip)),new Promise(f=>setTimeout(()=>f([null]),1200))]):[null];if(nr!==sagNr)return;
   if(b.every(Boolean)&&ctx.state==="running"){let t=ctx.currentTime+.45;b.forEach(x=>{const q=ctx.createBufferSource();q.buffer=x;q.connect(ctx.destination);q.start(t);t+=x.duration+.15;laufend=q});return}
   if(!("speechSynthesis" in window))return;try{const u=new SpeechSynthesisUtterance(namen.map(n=>SATZ[n]).join(" "));u.lang="de-DE";speechSynthesis.speak(u)}catch(e){}}
@@ -659,7 +660,7 @@ warm(){const {x}=akt(),s=x.saetze[0],sch=uebung(x.id)?.schritt||2.5;x.saetze.uns
  pweg(){aktiv.pause=null;aktivSichern();zeige(true)},fertig:abschluss,
  abbruch(){const n=aktiv.art==="gym"?aktiv.uebungen.reduce((s,u)=>s+u.saetze.filter(satzOk).length,0):0;blatt("Training beenden?",`${aktiv.art==="lauf"?`<button class="gross" data-act="lende">Eintragen und beenden</button>`:n?`<button class="gross" data-act="fertig">${n} ${n===1?"Satz":"Sätze"} speichern</button>`:""}<button data-act="spaeter">Später weitermachen</button><button class="link rot" data-act="verwerfen">Verwerfen</button>`)},
  spaeter(){if(aktiv?.art==="lauf"&&aktiv.laeuft){aktiv.vorher=laufZeit();aktiv.laeuft=false;aktivSichern()}blattZu();geh("heute")},verwerfen(){aktiv=null;letztePhase=null;aktivSichern();wachbleiben();blattZu();geh("heute")},
- lhalt(){tonFrei();if(aktiv.laeuft){aktiv.vorher=laufZeit();aktiv.laeuft=false}else{aktiv.seit=Date.now();aktiv.laeuft=true}aktivSichern();zeige(true)},
+ lhalt(){tonFrei();if(aktiv.laeuft){aktiv.vorher=laufZeit();aktiv.laeuft=false}else{aktiv.seit=Date.now();aktiv.laeuft=true}aktivSichern();zeige(true);if(aktiv.laeuft){const ph=laufPhase(laufZeit());if(ph)ph.p.s-ph.rest<5?ansage(ph.p,ph.i):sag("an")}else still()},
  farbe(d){setzeEinst({farbe:d.f});zeige(true)},grund(d){setzeEinst({grund:d.g});zeige(true)},
  figur(){const s=einst();blatt("Deine Figur",`<div class="figwahl">${anim("bizepscurls")}</div>${Object.entries(FIGUR).map(([k,[n,l]])=>`<div><p class="ktxt">${n}</p><div class="farben" role="group" aria-label="${n}">${l.map((f,i)=>`<button data-act="figok" data-k="${k}" data-f="${f}" aria-label="${n}: ${f==="farbe"?"deine Farbe":"Farbe "+(i+1)}" aria-pressed="${(s[k]||(k==="haut"?l[1]:l[0]))===f}" style="--f:${f==="farbe"?"var(--glut)":f}"><i></i></button>`).join("")}</div></div>`).join("")}<button class="gross" data-act="bzu">Fertig</button>`)},
  figok(d){setzeEinst({[d.k]:d.f});farben();A.figur();$(`#blatt [data-k=${d.k}][data-f="${d.f}"]`)?.focus()},
@@ -703,7 +704,7 @@ let bk=null;const misch=l=>l.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).ma
 function baukasten(){const e=entwurf,c=(k,v,t)=>`<button data-act="bk" data-k="${k}" data-v="${v}" aria-pressed="${bk[k].includes(v)}">${t}</button>`;blatt("Workout zusammenstellen",`<p>Was hast du da?</p><div class="chips um">${GERAETE.map(([v,t])=>c("g",v,t)).join("")}</div><p>Was willst du trainieren?</p><div class="chips um">${GRUPPEN.map(g=>c("m",g,g)).join("")}</div><p class="ktxt">Nichts gewählt heißt Ganzkörper. Du kannst danach noch alles ändern.</p><button class="gross" data-act="bkbauen">Workout bauen</button>`);entwurf=e}
 let jaFn=null;function sicher(t,txt,fn,ja="Ja, löschen"){jaFn=fn;const e=entwurf;blatt(t,`<p class="tipp">${esc(txt)}</p><div class="reihe zweier"><button class="gefahr" data-act="ja">${ja}</button><button data-act="bzu">Abbrechen</button></div>`);entwurf=e}
 function lspring(r){const z=laufZeit(),ph=laufPhase(z);if(!ph)return;const st=aktiv.phasen.slice(0,ph.i).reduce((s,p)=>s+p.s,0);let ziel=r>0?st+ph.p.s:(z-st>4||!ph.i)?st:st-aktiv.phasen[ph.i-1].s;const sp=aktiv.sprung??={};if(r>0){if(ph.p.j)sp[ph.i]=(sp[ph.i]||0)+ph.rest}else{const ab=z-st>4||!ph.i?ph.i:ph.i-1;Object.keys(sp).forEach(k=>{if(+k>=ab)delete sp[k]})}
-  aktiv.vorher=ziel;aktiv.seit=Date.now();letztePhase=null;aktivSichern();if(laufPhase(ziel))zeige(true);else laufEnde()}
+  aktiv.vorher=ziel;aktiv.seit=Date.now();letztePhase=null;aktivSichern();const neu=laufPhase(ziel);if(neu){letztePhase=neu.i;tonFrei();if(aktiv.laeuft)ansage(neu.p,neu.i);zeige(true)}else{still();laufEnde()}}
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches?.("svg [data-act]")){e.preventDefault();A[e.target.dataset.act]?.(e.target.dataset)}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b||b.disabled||["SELECT","INPUT"].includes(b.tagName))return;const f=A[b.dataset.act];if(f){if(e.detail>1&&b.dataset.act==="ok")return;f(b.dataset)}});
 document.addEventListener("change",e=>{const t=e.target,a=t.dataset.act;
