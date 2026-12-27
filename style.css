@@ -255,3 +255,5 @@ button:not(.kart):not(.zeile):not(.link):not(.leise){border-radius:99px}.mgitter
 @media(max-height:700px),(max-height:480px) and (orientation:landscape){.lp{display:none}}
 .spalten .breit{grid-column:auto}.tags i{color:color-mix(in srgb,var(--k) 82%,var(--text))}
 @media(min-width:700px) and (max-width:900px){.spalten .meilen{grid-template-columns:1fr 1fr}}
+.satzreihe{display:grid;grid-auto-flow:column;grid-template-columns:auto 1fr;gap:8px}.satzreihe>.gross:only-child{grid-column:1/-1}.satzreihe>button:not(.gross){display:flex;align-items:center;gap:6px;padding-inline:18px;white-space:nowrap}.satzreihe .i{width:18px;height:18px;stroke-width:3}
+.tl{display:flex;align-items:center;gap:8px}.tl .zeile{flex:1;min-width:0}.tl .rund{background:var(--stahl2)}.tlok{width:48px;display:grid;place-items:center;color:var(--gutt)}.kaend{background:none;color:var(--grau);font-size:14px;min-height:44px;padding:0 10px;margin:-10px 0}
