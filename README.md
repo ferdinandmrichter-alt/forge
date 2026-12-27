@@ -18,3 +18,5 @@ Trainings-App für den Homebildschirm: Gewichte, Pausen-Timer, Laufintervalle mi
 5. In Forge mit dem Startcode registrieren. Danach lassen sich unter Konto Familie und Freunde einladen.
 
 Schrift: Systemschrift, sonst Inter (SIL Open Font License). `vendor/supabase.js`: siehe Lizenz daneben.
+
+Stimme beim Laufen (`stimme/`): erstellt mit elevenlabs.io, nicht für kommerzielle Nutzung.

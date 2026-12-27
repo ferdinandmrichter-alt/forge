@@ -1,6 +1,6 @@
 /* Forge offline: Seite, Skripte und config.js zuerst aus dem Netz (höchstens 3 s), sonst aus dem Speicher. */
-const CACHE="forge-11";
-const DATEIEN=["./","index.html","style.css","app.js","uebungen.js","config.js","vendor/supabase.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","apple-touch-icon.png","fonts/inter.woff2"];
+const CACHE="forge-12";
+const DATEIEN=["./","index.html","style.css","app.js","uebungen.js","config.js","vendor/supabase.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","apple-touch-icon.png","fonts/inter.woff2","stimme/start5.mp3","stimme/start3.mp3","stimme/j2.mp3","stimme/j3.mp3","stimme/j5.mp3","stimme/j10.mp3","stimme/j15.mp3","stimme/j20.mp3","stimme/j30.mp3","stimme/gehen.mp3","stimme/aus5.mp3","stimme/minute.mp3","stimme/halb.mp3","stimme/letzte.mp3","stimme/ende.mp3","stimme/an.mp3"];
 /* GitHub Pages hält Dateien bis zu 10 Minuten im Zwischenspeicher. Der Zeitstempel umgeht das, Änderungen kommen sofort an. */
 const frisch=u=>{const x=new URL(u);x.search="?t="+Date.now();return x.href};
 /* no-cache, damit auch der Browser selbst nichts Altes behält */
@@ -10,7 +10,7 @@ self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.al
 self.addEventListener("fetch",e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=="GET"||u.origin!==location.origin||!u.href.startsWith(self.registration.scope))return;
-  const fest=/\/(fonts|vendor)\/|\.png$/.test(u.pathname),key=e.request.mode==="navigate"?"index.html":e.request;
+  const fest=/\/(fonts|vendor|stimme)\/|\.png$/.test(u.pathname),key=e.request.mode==="navigate"?"index.html":e.request;
   e.respondWith((async()=>{
     const c=await caches.open(CACHE),alt=await c.match(key,{ignoreSearch:true});
     if(fest&&alt)return alt;
